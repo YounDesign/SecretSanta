@@ -1,6 +1,6 @@
 {
   "title": "Le secret Santa d'Etables",
-  "message": "SPONSORISE PAR YOUN DESIGN1",
+  "message": "SPONSORISE PAR YOUN DESIGN",
   "entries": [
     {
       "code": "1",
@@ -8,9 +8,9 @@
       "receiver": "Pauline"
     },
     {
-      "code": "4",
-      "giver": "qp",
-      "receiver": "Marina soares"
+      "code": "2",
+      "giver": "Pauline",
+      "receiver": "Younoussa"
     },
     {
       "code": "3",
@@ -18,9 +18,9 @@
       "receiver": "qp"
     },
     {
-      "code": "2",
-      "giver": "Pauline",
-      "receiver": "Younoussa"
+      "code": "4",
+      "giver": "qp",
+      "receiver": "Marina soares"
     }
   ]
 }
