@@ -91,7 +91,7 @@
 
   <section>
     <h2><span class="ic" aria-hidden="true">🎁</span>Participants</h2>
-    <p class="hint">Le code est généré automatiquement ; tu peux aussi en saisir un (au moins 4 caractères, mieux vaut 6 ou plus).</p>
+    <p class="hint">Le code est généré automatiquement, ou tu peux écrire le tien (ex : 445). Tu peux aussi le modifier ensuite avec « Modifier le code ».</p>
     <div class="row">
       <input type="text" id="pName" placeholder="Prénom / nom">
       <input type="text" id="pCode" placeholder="Code (optionnel)" maxlength="20">
@@ -273,7 +273,8 @@ function render(){
   $('evTitle').value = S.title; $('evMsg').value = S.message;
   $('plist').innerHTML = S.people.length ? S.people.map((p,i) =>
     `<li><span>${esc(p.name)}<span class="code">${esc(p.code)}</span></span>
-     <span><button class="small ghost" data-newcode="${i}">Nouveau code</button>
+     <span><button class="small ghost" data-editcode="${i}">Modifier le code</button>
+     <button class="small ghost" data-newcode="${i}">Code aléatoire</button>
      <button class="small ghost" data-del="p" data-i="${i}">Supprimer</button></span></li>`).join('')
     : '<li class="empty">Aucun participant pour l’instant.</li>';
   for(const id of ['fFrom','fTo','mFrom','mTo']){ const s=$(id), v=s.value; opt(s, v); }
@@ -305,7 +306,6 @@ $('addP').onclick = () => {
   const name = $('pName').value.trim();
   if(!name) return;
   let code = $('pCode').value.trim().toUpperCase() || genCode();
-  if(code.length < 4){ status('Le code doit faire au moins 4 caractères.', 'err'); return; }
   if(S.people.some(p => p.code === code)){ status('Ce code est déjà utilisé.', 'err'); return; }
   if(S.people.some(p => p.name.toLowerCase() === name.toLowerCase())){ status('Ce nom existe déjà.', 'err'); return; }
   S.people.push({id:uid(), name, code});
@@ -336,6 +336,16 @@ document.addEventListener('click', e => {
     } else if(k==='f') S.forb.splice(i,1);
     else S.must.splice(i,1);
     invalidate(); save(); render(); return;
+  }
+  const ed = e.target.closest('[data-editcode]');
+  if(ed){
+    const p = S.people[+ed.dataset.editcode];
+    const v = prompt('Nouveau code pour ' + p.name + ' :', p.code);
+    if(v === null) return;
+    const code = v.trim().toUpperCase();
+    if(!code){ status('Le code ne peut pas être vide.', 'err'); return; }
+    if(S.people.some(x => x !== p && x.code === code)){ status('Ce code est déjà utilisé.', 'err'); return; }
+    p.code = code; invalidate(); save(); render(); return;
   }
   const n = e.target.closest('[data-newcode]');
   if(n){
