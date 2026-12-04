@@ -36,6 +36,8 @@
   :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   ul{list-style:none;margin:14px 0 0;padding:0}
   li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  .codeinput{flex:none;width:130px;margin-left:8px;padding:4px 8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95rem;border:1px solid var(--line);border-radius:6px;background:#eef2f0;text-transform:uppercase}
+  .codeinput:focus{background:#fff;border-color:var(--berry)}
   li .code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#eef2f0;padding:2px 8px;border-radius:6px;margin-left:8px}
   .empty{color:var(--muted);padding:8px 0}
   label.chk{display:flex;gap:6px;align-items:center;font-size:.9rem;color:var(--muted)}
@@ -91,7 +93,7 @@
 
   <section>
     <h2><span class="ic" aria-hidden="true">🎁</span>Participants</h2>
-    <p class="hint">Le code est généré automatiquement, ou tu peux écrire le tien (ex : 445). Tu peux aussi le modifier ensuite avec « Modifier le code ».</p>
+    <p class="hint">Le code est généré automatiquement, ou tu peux écrire le tien (ex : 445). Tu peux ensuite modifier n’importe quel code directement dans la liste : clique dessus, tape, puis valide avec Entrée.</p>
     <div class="row">
       <input type="text" id="pName" placeholder="Prénom / nom">
       <input type="text" id="pCode" placeholder="Code (optionnel)" maxlength="20">
@@ -272,9 +274,8 @@ function listHtml(arr, render, kind){
 function render(){
   $('evTitle').value = S.title; $('evMsg').value = S.message;
   $('plist').innerHTML = S.people.length ? S.people.map((p,i) =>
-    `<li><span>${esc(p.name)}<span class="code">${esc(p.code)}</span></span>
-     <span><button class="small ghost" data-editcode="${i}">Modifier le code</button>
-     <button class="small ghost" data-newcode="${i}">Code aléatoire</button>
+    `<li><span>${esc(p.name)}<input type="text" class="codeinput" data-codeinput="${i}" value="${esc(p.code)}" aria-label="Code de ${esc(p.name)}" maxlength="20"></span>
+     <span><button class="small ghost" data-newcode="${i}">Code aléatoire</button>
      <button class="small ghost" data-del="p" data-i="${i}">Supprimer</button></span></li>`).join('')
     : '<li class="empty">Aucun participant pour l’instant.</li>';
   for(const id of ['fFrom','fTo','mFrom','mTo']){ const s=$(id), v=s.value; opt(s, v); }
@@ -337,22 +338,24 @@ document.addEventListener('click', e => {
     else S.must.splice(i,1);
     invalidate(); save(); render(); return;
   }
-  const ed = e.target.closest('[data-editcode]');
-  if(ed){
-    const p = S.people[+ed.dataset.editcode];
-    const v = prompt('Nouveau code pour ' + p.name + ' :', p.code);
-    if(v === null) return;
-    const code = v.trim().toUpperCase();
-    if(!code){ status('Le code ne peut pas être vide.', 'err'); return; }
-    if(S.people.some(x => x !== p && x.code === code)){ status('Ce code est déjà utilisé.', 'err'); return; }
-    p.code = code; invalidate(); save(); render(); return;
-  }
   const n = e.target.closest('[data-newcode]');
   if(n){
     let c; do{ c = genCode(); }while(S.people.some(p => p.code===c));
     S.people[+n.dataset.newcode].code = c;
     invalidate(); save(); render();
   }
+});
+
+document.addEventListener('change', e => {
+  const t = e.target.closest && e.target.closest('[data-codeinput]');
+  if(!t) return;
+  const p = S.people[+t.dataset.codeinput];
+  const code = t.value.trim().toUpperCase();
+  if(!code){ status('Le code ne peut pas être vide.', 'err'); t.value = p.code; return; }
+  if(S.people.some(x => x !== p && x.code === code)){ status('Ce code est déjà utilisé.', 'err'); t.value = p.code; return; }
+  p.code = code; t.value = code;
+  invalidate(); save(); render();
+  status('Code modifié. Relance le tirage avant de publier.', 'ok');
 });
 
 $('drawBtn').onclick = () => {
