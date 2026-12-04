@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Secret Santa – Administration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#eef2f0; --card:#fff; --ink:#10241e; --muted:#5b6b65; --line:#d5ddd9;
     --green:#12332b; --berry:#c2264b; --gold:#e8b04a;
-    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
-    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+    --sans:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45}
@@ -46,26 +49,48 @@
   .blur{filter:blur(6px);user-select:none}
   .tabs-note{background:#fff7e0;border:1px solid #f0d58a;padding:10px 12px;border-radius:8px;font-size:.9rem;margin-top:14px}
   @media print{header,section:not(#sec-result) ,.noprint{display:none!important}}
+  header{background:radial-gradient(800px 300px at 20% 0,#1f5242,#0f2e26 60%,#081a15);position:relative;padding:0 24px 26px;overflow:hidden}
+  header .inner{max-width:860px;margin:0 auto}
+  header h1{font-weight:800;font-size:2.1rem}
+  .garland{height:58px;margin:0 -24px 12px}
+  .garland svg{display:block;width:100%;height:100%}
+  .bulb{animation:twinkle 2.4s ease-in-out infinite}
+  @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.35}}
+  section{border-radius:14px;box-shadow:0 6px 18px rgba(16,36,30,.06);position:relative}
+  section h2{display:flex;align-items:center;gap:8px;font-weight:800}
+  section h2 .ic{font-size:1.15rem}
+  section::after{content:"";position:absolute;top:0;left:20px;width:46px;height:4px;border-radius:0 0 4px 4px;background:linear-gradient(90deg,var(--berry),var(--gold))}
+  button.berry{box-shadow:0 4px 12px rgba(194,38,75,.3)}
+  .gh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px}
+  .gh-grid label{font-size:.8rem;color:var(--muted);display:grid;gap:4px}
+  .gh-grid input[type=text],.gh-grid input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:1rem}
+  details{margin:0 0 12px;font-size:.92rem}
+  details summary{cursor:pointer;font-weight:600}
+  details ol{margin:8px 0 0;padding-left:20px;color:var(--muted)}
+  details li{display:list-item;border:0;padding:2px 0}
 </style>
 </head>
 <body>
 <header>
-  <h1>Secret Santa – administration</h1>
-  <p>Ajoute les participants, règle les contraintes, lance le tirage, puis publie <code>data.json</code>.</p>
+  <div class="garland" id="garland" aria-hidden="true"></div>
+  <div class="inner">
+    <h1>🎅 Secret Santa – administration</h1>
+    <p>Ajoute les participants, règle les contraintes, lance le tirage, puis publie le résultat.</p>
+  </div>
 </header>
- 
+
 <main>
   <section>
-    <h2>Événement</h2>
+    <h2><span class="ic" aria-hidden="true">🎄</span>Événement</h2>
     <p class="hint">Titre et message affichés sur la page des participants.</p>
     <div class="row">
       <input type="text" id="evTitle" placeholder="Titre (ex : Secret Santa 2026)">
       <input type="text" id="evMsg" placeholder="Message (ex : Budget 20 €, cadeau le 20 décembre)">
     </div>
   </section>
- 
+
   <section>
-    <h2>Participants</h2>
+    <h2><span class="ic" aria-hidden="true">🎁</span>Participants</h2>
     <p class="hint">Le code est généré automatiquement ; tu peux aussi en saisir un (au moins 4 caractères, mieux vaut 6 ou plus).</p>
     <div class="row">
       <input type="text" id="pName" placeholder="Prénom / nom">
@@ -74,9 +99,9 @@
     </div>
     <ul id="plist"></ul>
   </section>
- 
+
   <section>
-    <h2>Interdictions</h2>
+    <h2><span class="ic" aria-hidden="true">⛔</span>Interdictions</h2>
     <p class="hint">« A ne peut pas tomber sur B ».</p>
     <div class="row">
       <select id="fFrom" aria-label="Donneur"></select>
@@ -87,9 +112,9 @@
     </div>
     <ul id="flist"></ul>
   </section>
- 
+
   <section>
-    <h2>Obligations</h2>
+    <h2><span class="ic" aria-hidden="true">🔗</span>Obligations</h2>
     <p class="hint">« A doit offrir à B ». Ces paires sont fixées avant le tirage du reste.</p>
     <div class="row">
       <select id="mFrom" aria-label="Donneur"></select>
@@ -99,9 +124,9 @@
     </div>
     <ul id="mlist"></ul>
   </section>
- 
+
   <section id="sec-result">
-    <h2>Tirage</h2>
+    <h2><span class="ic" aria-hidden="true">🎲</span>Tirage</h2>
     <p class="hint">Le résultat reste flouté pour que l’administrateur puisse jouer aussi. Tu peux relancer autant de fois que nécessaire avant de publier.</p>
     <div class="row noprint">
       <button class="berry" id="drawBtn">Lancer le tirage</button>
@@ -119,9 +144,35 @@
       puis envoie à chacun son code. Le fichier est en clair : ne partage pas son lien.
     </div>
   </section>
- 
+
+
+  <section class="noprint" id="sec-gh">
+    <h2><span class="ic" aria-hidden="true">🚀</span>Publier sur GitHub</h2>
+    <p class="hint">Envoie <code>data.json</code> directement dans ton dépôt, sans téléchargement. Il faut pour cela un jeton d’accès (une seule fois).</p>
+    <details>
+      <summary>Comment créer le jeton ?</summary>
+      <ol>
+        <li>Sur GitHub : photo de profil &gt; <b>Settings</b> &gt; <b>Developer settings</b> &gt; <b>Personal access tokens</b> &gt; <b>Fine-grained tokens</b> &gt; <b>Generate new token</b>.</li>
+        <li><b>Repository access</b> : <i>Only select repositories</i>, puis choisis <b>SecretSanta</b>.</li>
+        <li><b>Permissions</b> &gt; <b>Repository permissions</b> &gt; <b>Contents</b> : <i>Read and write</i>.</li>
+        <li>Clique sur <b>Generate token</b> et copie-le ici (il ne s’affiche qu’une fois).</li>
+      </ol>
+    </details>
+    <div class="gh-grid">
+      <label>Compte GitHub<input type="text" id="ghOwner" placeholder="YounDesign"></label>
+      <label>Dépôt<input type="text" id="ghRepo" placeholder="SecretSanta"></label>
+      <label>Branche<input type="text" id="ghBranch" placeholder="main"></label>
+      <label>Jeton<input type="password" id="ghToken" placeholder="github_pat_…" autocomplete="off"></label>
+    </div>
+    <div class="row">
+      <button class="berry" id="ghBtn" disabled>Publier sur GitHub</button>
+      <label class="chk"><input type="checkbox" id="ghRemember"> Retenir le jeton sur cet appareil</label>
+    </div>
+    <div class="status" id="ghStatus" role="status"></div>
+  </section>
+
   <section class="noprint">
-    <h2>Sauvegarde de la configuration</h2>
+    <h2><span class="ic" aria-hidden="true">💾</span>Sauvegarde de la configuration</h2>
     <p class="hint">Les données sont gardées dans ce navigateur. Exporte-les pour les sauvegarder ou les ouvrir ailleurs.</p>
     <div class="row">
       <button class="ghost" id="expCfg">Exporter la config</button>
@@ -131,41 +182,41 @@
     </div>
   </section>
 </main>
- 
+
 <script>
 /* ---------- État ---------- */
 const STORE = 'secret-santa-admin-v1';
 let S = {title:'', message:'', people:[], forb:[], must:[]};
 let lastDraw = null;     // {giverId: receiverId}
 let revealed = false;
- 
+
 const $ = id => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2,9);
 const nameOf = id => (S.people.find(p => p.id === id) || {name:'?'}).name;
- 
+
 function save(){ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(_){} }
 function load(){ try{ const r = localStorage.getItem(STORE); if(r) S = Object.assign(S, JSON.parse(r)); }catch(_){} }
- 
+
 /* ---------- Codes ---------- */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans O/0/I/1
 function genCode(){
   const a = new Uint32Array(6); crypto.getRandomValues(a);
   return Array.from(a, n => ALPHABET[n % ALPHABET.length]).join('');
 }
- 
+
 /* ---------- Tirage ---------- */
 function shuffle(a){
   a = a.slice();
   for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; }
   return a;
 }
- 
+
 function runDraw(){
   const ids = S.people.map(p => p.id);
   if(ids.length < 2) throw new Error('Ajoute au moins 2 participants.');
   const banned = new Set(S.forb.map(f => f.from+'>'+f.to));
   const assign = {}, taken = new Set();
- 
+
   for(const m of S.must){
     if(m.from === m.to) throw new Error(nameOf(m.from)+' ne peut pas s’offrir un cadeau à soi-même.');
     if(banned.has(m.from+'>'+m.to)) throw new Error('Conflit : '+nameOf(m.from)+' → '+nameOf(m.to)+' est à la fois obligatoire et interdit.');
@@ -173,13 +224,13 @@ function runDraw(){
     if(taken.has(m.to) && assign[m.from] !== m.to) throw new Error(nameOf(m.to)+' est imposé comme receveur à deux personnes.');
     assign[m.from] = m.to; taken.add(m.to);
   }
- 
+
   const givers = ids.filter(i => !(i in assign));
   const receivers = ids.filter(i => !taken.has(i));
   const opts = {};
   for(const g of givers) opts[g] = receivers.filter(r => r !== g && !banned.has(g+'>'+r));
   for(const g of givers) if(!opts[g].length) throw new Error('Aucun receveur possible pour '+nameOf(g)+'. Assouplis les contraintes.');
- 
+
   let nodes = 0;
   function solve(remaining, free){
     if(!remaining.length) return true;
@@ -199,25 +250,25 @@ function runDraw(){
     throw new Error('Aucun tirage possible avec ces contraintes. Retire une interdiction ou une obligation.');
   return assign;
 }
- 
+
 /* ---------- Fichier de données (en clair) ---------- */
 function buildDataFile(){
   const entries = S.people.map(p => ({code:p.code, giver:p.name, receiver:nameOf(lastDraw[p.id])}));
   return {title:S.title, message:S.message, entries:shuffle(entries)};
 }
- 
+
 /* ---------- Rendu ---------- */
 function opt(sel, keep){
   sel.innerHTML = S.people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   if(keep && S.people.some(p=>p.id===keep)) sel.value = keep;
 }
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- 
+
 function listHtml(arr, render, kind){
   if(!arr.length) return '<li class="empty">Aucun pour l’instant.</li>';
   return arr.map((x,i) => `<li><span>${render(x)}</span><button class="small ghost" data-del="${kind}" data-i="${i}">Supprimer</button></li>`).join('');
 }
- 
+
 function render(){
   $('evTitle').value = S.title; $('evMsg').value = S.message;
   $('plist').innerHTML = S.people.length ? S.people.map((p,i) =>
@@ -232,7 +283,7 @@ function render(){
   $('mlist').innerHTML = listHtml(S.must, m => `${esc(nameOf(m.from))} <span class="arrow">doit offrir à</span> ${esc(nameOf(m.to))}`, 'm');
   renderResult();
 }
- 
+
 function renderResult(){
   const t = $('resTable');
   if(!lastDraw){ t.hidden = true; return; }
@@ -241,15 +292,15 @@ function renderResult(){
     `<tr><td>${esc(p.name)}</td><td><code>${esc(p.code)}</code></td>
      <td class="resCol ${revealed?'':'blur'}">${esc(nameOf(lastDraw[p.id]))}</td></tr>`).join('');
 }
- 
+
 function status(msg, kind){ const s=$('status'); s.textContent = msg; s.className = 'status ' + (kind||''); }
- 
-function invalidate(){ lastDraw = null; $('dlBtn').disabled = true; $('peekBtn').disabled = true; status(''); }
- 
+
+function invalidate(){ lastDraw = null; $('ghBtn').disabled = true; $('dlBtn').disabled = true; $('peekBtn').disabled = true; status(''); }
+
 /* ---------- Actions ---------- */
 $('evTitle').oninput = e => { S.title = e.target.value; save(); };
 $('evMsg').oninput = e => { S.message = e.target.value; save(); };
- 
+
 $('addP').onclick = () => {
   const name = $('pName').value.trim();
   if(!name) return;
@@ -263,7 +314,7 @@ $('addP').onclick = () => {
   $('pName').focus();
 };
 $('pName').onkeydown = $('pCode').onkeydown = e => { if(e.key==='Enter') $('addP').click(); };
- 
+
 function addPair(list, fromId, toId, both){
   if(fromId === toId){ status('Choisis deux personnes différentes.', 'err'); return; }
   const add = (a,b) => { if(!list.some(x => x.from===a && x.to===b)) list.push({from:a,to:b}); };
@@ -272,7 +323,7 @@ function addPair(list, fromId, toId, both){
 }
 $('addF').onclick = () => addPair(S.forb, $('fFrom').value, $('fTo').value, $('fBoth').checked);
 $('addM').onclick = () => addPair(S.must, $('mFrom').value, $('mTo').value, false);
- 
+
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-del]');
   if(d){
@@ -293,17 +344,17 @@ document.addEventListener('click', e => {
     invalidate(); save(); render();
   }
 });
- 
+
 $('drawBtn').onclick = () => {
   try{
     lastDraw = runDraw(); revealed = false;
-    $('dlBtn').disabled = false; $('peekBtn').disabled = false;
+    $('dlBtn').disabled = false; $('peekBtn').disabled = false; $('ghBtn').disabled = false;
     status('Tirage réussi. Télécharge data.json et publie-le dans ton dépôt.', 'ok');
     renderResult();
-  }catch(err){ lastDraw = null; $('dlBtn').disabled = true; $('peekBtn').disabled = true; renderResult(); status(err.message, 'err'); }
+  }catch(err){ lastDraw = null; $('ghBtn').disabled = true; $('dlBtn').disabled = true; $('peekBtn').disabled = true; renderResult(); status(err.message, 'err'); }
 };
 $('peekBtn').onclick = () => { revealed = !revealed; renderResult(); };
- 
+
 function download(name, text){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], {type:'application/json'}));
@@ -314,7 +365,7 @@ $('dlBtn').onclick = () => {
   download('data.json', JSON.stringify(buildDataFile(), null, 2));
   status('data.json téléchargé. Remplace-le dans ton dépôt GitHub.', 'ok');
 };
- 
+
 $('printBtn').onclick = () => {
   if(!S.people.length){ status('Ajoute des participants d’abord.', 'err'); return; }
   const wasHidden = !revealed; revealed = false; renderResult();
@@ -326,7 +377,7 @@ $('printBtn').onclick = () => {
   document.querySelectorAll('.resCol').forEach(e => e.style.display='');
   if(!lastDraw) $('resTable').hidden = true;
 };
- 
+
 $('expCfg').onclick = () => download('secret-santa-config.json', JSON.stringify(S, null, 2));
 $('impCfgBtn').onclick = () => $('impCfg').click();
 $('impCfg').onchange = async e => {
@@ -334,19 +385,83 @@ $('impCfg').onchange = async e => {
   try{
     const c = JSON.parse(await f.text());
     if(!Array.isArray(c.people)) throw 0;
-    S = {title:c.title||'', message:c.message||'', people:c.people, forb:c.forb||[], must:c.must||[]};
+    S = {title:c.title||'', message:c.message||'', people:c.people, forb:c.forb||[], must:c.must||[], gh:S.gh};
     invalidate(); save(); render(); status('Configuration importée.', 'ok');
   }catch(_){ status('Fichier de configuration invalide.', 'err'); }
   e.target.value = '';
 };
 $('resetBtn').onclick = () => {
   if(!confirm('Tout effacer (participants, contraintes, tirage) ?')) return;
-  S = {title:'', message:'', people:[], forb:[], must:[]};
+  S = {title:'', message:'', people:[], forb:[], must:[], gh:S.gh};
   invalidate(); save(); render();
 };
- 
-load(); render();
+
+/* ---------- Guirlande ---------- */
+(function(){
+  const W=1200, n=12, step=W/n, colors=['#d62d57','#f2b84b','#7fd1ae','#f4f8f6'];
+  let s=`<svg viewBox="0 0 ${W} 58" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="M-10 6`;
+  for(let i=0;i<n;i++) s+=` Q ${i*step+step/2} 42 ${(i+1)*step} 6`;
+  s+='" fill="none" stroke="#06150f" stroke-width="2.5"/>';
+  for(let i=0;i<n;i++) for(let k=1;k<=2;k++){
+    const t=k/3, x=i*step+step*t, y=(1-t)*(1-t)*6+2*(1-t)*t*42+t*t*6, c=colors[(i*2+k)%colors.length];
+    s+=`<g class="bulb" style="animation-delay:${((i*2+k)%5)*.45}s"><rect x="${x-3}" y="${y}" width="6" height="6" rx="1" fill="#06150f"/><ellipse cx="${x}" cy="${y+13}" rx="6" ry="9" fill="${c}"/><ellipse cx="${x}" cy="${y+13}" rx="12" ry="15" fill="${c}" opacity=".18"/></g>`;
+  }
+  document.getElementById('garland').innerHTML=s+'</svg>';
+})();
+
+/* ---------- Publication GitHub ---------- */
+const TOKEN_KEY = 'secret-santa-token';
+function ghStatus(msg, kind){ const s=$('ghStatus'); s.textContent=msg; s.className='status '+(kind||''); }
+function ghDefaults(){ return Object.assign({owner:'YounDesign',repo:'SecretSanta',branch:'main'}, S.gh||{}); }
+function ghFill(){
+  const g=ghDefaults();
+  $('ghOwner').value=g.owner; $('ghRepo').value=g.repo; $('ghBranch').value=g.branch;
+  try{ const t=localStorage.getItem(TOKEN_KEY); if(t){ $('ghToken').value=t; $('ghRemember').checked=true; } }catch(_){}
+}
+function ghSave(){
+  S.gh={owner:$('ghOwner').value.trim(),repo:$('ghRepo').value.trim(),branch:$('ghBranch').value.trim()}; save();
+}
+['ghOwner','ghRepo','ghBranch'].forEach(id => $(id).oninput = ghSave);
+$('ghRemember').onchange = () => {
+  try{ if($('ghRemember').checked) localStorage.setItem(TOKEN_KEY, $('ghToken').value.trim()); else localStorage.removeItem(TOKEN_KEY); }catch(_){}
+};
+$('ghToken').oninput = () => { if($('ghRemember').checked) $('ghRemember').onchange(); };
+
+async function ghError(r){
+  const m = {401:'Jeton refusé ou expiré. Recrée-en un.',
+    403:'Accès refusé : le jeton doit avoir la permission « Contents : Read and write ».',
+    404:'Dépôt, branche ou jeton introuvable. Vérifie les noms et que le jeton a accès à ce dépôt.',
+    409:'Conflit : le fichier a changé entre-temps. Réessaie.',
+    422:'Requête refusée par GitHub (branche inexistante ?).'};
+  let d=''; try{ d=(await r.json()).message||''; }catch(_){}
+  return new Error((m[r.status]||('Erreur GitHub '+r.status))+(d?' ('+d+')':''));
+}
+
+$('ghBtn').onclick = async () => {
+  const owner=$('ghOwner').value.trim(), repo=$('ghRepo').value.trim(), branch=$('ghBranch').value.trim(), token=$('ghToken').value.trim();
+  if(!lastDraw){ ghStatus('Lance d’abord le tirage.', 'err'); return; }
+  if(!owner||!repo||!branch||!token){ ghStatus('Remplis tous les champs, jeton compris.', 'err'); return; }
+  const url=`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/data.json`;
+  const H={Authorization:'Bearer '+token, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'};
+  $('ghBtn').disabled=true; ghStatus('Publication en cours…');
+  try{
+    let sha;
+    const g=await fetch(url+'?ref='+encodeURIComponent(branch), {headers:H, cache:'no-store'});
+    if(g.ok) sha=(await g.json()).sha; else if(g.status!==404) throw await ghError(g);
+    const bytes=new TextEncoder().encode(JSON.stringify(buildDataFile(), null, 2));
+    let bin=''; bytes.forEach(b => bin+=String.fromCharCode(b));
+    const body={message:'Mise à jour du tirage Secret Santa', content:btoa(bin), branch};
+    if(sha) body.sha=sha;
+    const p=await fetch(url, {method:'PUT', headers:Object.assign({'Content-Type':'application/json'},H), body:JSON.stringify(body)});
+    if(!p.ok) throw await ghError(p);
+    ghStatus('Publié ! Le site sera à jour dans une à deux minutes.', 'ok');
+  }catch(e){
+    ghStatus(e instanceof TypeError ? 'Connexion impossible. Vérifie ta connexion internet.' : e.message, 'err');
+  }
+  $('ghBtn').disabled=!lastDraw;
+};
+
+load(); render(); ghFill();
 </script>
 </body>
 </html>
- 

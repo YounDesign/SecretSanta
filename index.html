@@ -4,89 +4,219 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Secret Santa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,500&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#12332b; --bg2:#0c231d; --paper:#f3f6f4; --ink:#10241e; --berry:#c2264b; --gold:#e8b04a;
-    --serif: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
-    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --bg:#0f2e26; --bg2:#081a15; --snow:#f4f8f6; --ink:#10241e;
+    --berry:#d62d57; --gold:#f2b84b; --mint:#7fd1ae;
+    --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+    --sans:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   }
   *{box-sizing:border-box}
-  html,body{height:100%;margin:0}
+  html,body{margin:0;min-height:100%}
   body{
-    background:radial-gradient(1200px 600px at 50% -10%,#1d4a3f 0%,var(--bg) 45%,var(--bg2) 100%);
-    color:var(--paper);font-family:var(--sans);display:grid;place-items:center;padding:24px;
+    background:
+      radial-gradient(900px 500px at 15% 105%,rgba(214,45,87,.18),transparent 60%),
+      radial-gradient(1000px 600px at 50% -10%,#1f5242 0%,var(--bg) 50%,var(--bg2) 100%);
+    background-attachment:fixed;
+    color:var(--snow);font-family:var(--sans);min-height:100vh;overflow-x:hidden;
   }
-  main{width:100%;max-width:420px;text-align:center}
-  h1{font-family:var(--serif);font-weight:600;font-size:2.4rem;margin:0 0 8px;letter-spacing:.01em}
-  .intro{margin:0 0 32px;opacity:.8;line-height:1.5}
-  form{display:flex;gap:8px}
+  #snow,#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+  #snow{z-index:0} #confetti{z-index:50}
+
+  /* Guirlande */
+  .garland{position:relative;z-index:2;height:64px;margin-bottom:-6px}
+  .garland svg{display:block;width:100%;height:100%}
+  .bulb{animation:twinkle 2.4s ease-in-out infinite}
+  @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.35}}
+
+  main{position:relative;z-index:2;width:100%;max-width:440px;margin:0 auto;padding:12px 24px 48px;text-align:center}
+
+  .gift{width:86px;height:86px;margin:6px auto 2px;display:block;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35))}
+  .titlewrap{display:flex;align-items:center;justify-content:center;gap:12px}
+  h1{font-family:var(--serif);font-weight:800;font-size:2.7rem;line-height:1.05;margin:0;letter-spacing:-.01em}
+  .star{width:22px;height:22px;flex:none;animation:spin 7s linear infinite}
+  .star.b{width:14px;height:14px;animation-direction:reverse;margin-top:-18px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .intro{margin:10px 0 28px;opacity:.82;line-height:1.55;font-style:italic;font-family:var(--serif);font-weight:500}
+
+  form{display:flex;gap:8px;position:relative}
   input{
-    flex:1;min-width:0;padding:14px 16px;font-size:1.1rem;border-radius:10px;border:2px solid transparent;
-    background:var(--paper);color:var(--ink);text-align:center;letter-spacing:.15em;text-transform:uppercase;
+    flex:1;min-width:0;padding:15px 16px;font:600 1.15rem var(--sans);border-radius:12px;border:2px solid transparent;
+    background:var(--snow);color:var(--ink);text-align:center;letter-spacing:.18em;text-transform:uppercase;
+    box-shadow:0 6px 18px rgba(0,0,0,.25);
   }
+  input::placeholder{letter-spacing:.05em;text-transform:none;font-weight:400;color:#7b8c86}
   input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-  button{
-    padding:14px 20px;font-size:1rem;font-weight:600;border:0;border-radius:10px;cursor:pointer;
-    background:var(--berry);color:#fff;
-  }
-  button:hover{filter:brightness(1.08)}
+  button{padding:15px 22px;font:600 1rem var(--sans);border:0;border-radius:12px;cursor:pointer;background:var(--berry);color:#fff;
+    box-shadow:0 6px 18px rgba(214,45,87,.4);transition:transform .15s}
+  button:hover{transform:translateY(-1px)}
+  button:active{transform:translateY(1px)}
   button:disabled{opacity:.6;cursor:wait}
-  .error{margin-top:16px;color:#ffb3c2;min-height:1.4em}
-  /* Étiquette cadeau */
+  .error{margin-top:16px;color:#ffc2cf;min-height:1.4em}
+
+  /* Étiquette cadeau suspendue */
+  .hang{display:none;margin-top:10px;transform-origin:50% 0}
+  .hang.show{display:block}
+  @media (prefers-reduced-motion:no-preference){.hang.show{animation:swing 1.6s ease-out}}
+  @keyframes swing{0%{transform:rotate(-7deg)}25%{transform:rotate(5deg)}50%{transform:rotate(-3deg)}75%{transform:rotate(1.5deg)}100%{transform:rotate(0)}}
+  .string{width:2px;height:34px;margin:0 auto;background:linear-gradient(var(--gold),#b7852a)}
   .tag{
-    display:none;margin-top:8px;background:var(--paper);color:var(--ink);border-radius:6px 6px 14px 14px;
-    padding:56px 24px 28px;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.35);
-    clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%);
+    background:var(--snow);color:var(--ink);padding:48px 24px 26px;position:relative;
+    box-shadow:0 24px 50px rgba(0,0,0,.4);
+    clip-path:polygon(0 22px,22px 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%);
+    border-radius:0 0 16px 16px;
   }
-  .tag.show{display:block}
-  .tag::before{content:"";position:absolute;top:16px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--bg)}
-  .hello{margin:0 0 4px;opacity:.7}
-  .label{margin:0 0 16px}
-  .receiver{
-    font-family:var(--serif);font-size:2.2rem;font-weight:700;color:var(--berry);margin:0;min-height:1.3em;
-    word-break:break-word;
-  }
-  .cover{
-    margin-top:8px;width:100%;background:var(--ink);color:var(--paper);
-  }
-  .receiver[hidden]{display:none}
-  .note{margin:20px 0 0;font-size:.9rem;opacity:.65}
-  .msg{margin:0 0 16px;font-style:italic;opacity:.9}
+  .tag::before{content:"";position:absolute;top:14px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#0f2e26;box-shadow:inset 0 0 0 3px var(--gold)}
+  .tag::after{content:"";position:absolute;inset:10px;border:2px dashed rgba(214,45,87,.35);border-radius:0 0 10px 10px;pointer-events:none;
+    clip-path:polygon(0 14px,14px 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+  .hello{margin:0 0 2px;font-family:var(--serif);font-size:1.25rem;font-weight:600}
+  .label{margin:0 0 16px;color:#4b5f58}
+  .cover{width:100%;background:var(--ink);color:var(--snow);box-shadow:none;padding:16px}
+  .receiver{font-family:var(--serif);font-size:2.4rem;font-weight:800;color:var(--berry);margin:0;word-break:break-word;line-height:1.15}
+  .receiver[hidden],.cover[hidden]{display:none}
+  .note{margin:20px 0 0;font-size:.9rem;color:#4b5f58}
   @media (prefers-reduced-motion:no-preference){
-    .receiver.pop{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
-    @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+    .receiver.pop{animation:pop .6s cubic-bezier(.2,1.5,.4,1)}
+    @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
   }
+
+  /* Houx dans le coin */
+  .holly{position:fixed;bottom:-6px;z-index:1;width:150px;pointer-events:none;opacity:.95}
+  .holly.l{left:-8px} .holly.r{right:-8px;transform:scaleX(-1)}
+  @media (max-width:520px){.holly{width:100px}}
 </style>
 </head>
 <body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<div class="garland" id="garland" aria-hidden="true"></div>
+
 <main>
-  <h1 id="title">Secret Santa</h1>
+  <svg class="gift" viewBox="0 0 100 100" aria-hidden="true">
+    <rect x="14" y="44" width="72" height="46" rx="5" fill="#d62d57"/>
+    <rect x="10" y="32" width="80" height="18" rx="5" fill="#e8476f"/>
+    <rect x="45" y="32" width="10" height="58" fill="#f2b84b"/>
+    <path d="M50 32C38 12 18 18 30 30c6 5 16 2 20 2z" fill="#f2b84b"/>
+    <path d="M50 32c12-20 32-14 20-2-6 5-16 2-20 2z" fill="#ffd27a"/>
+    <circle cx="50" cy="32" r="5" fill="#c98f22"/>
+    <circle cx="24" cy="62" r="2.5" fill="#fff" opacity=".5"/><circle cx="70" cy="74" r="2.5" fill="#fff" opacity=".5"/><circle cx="30" cy="80" r="2" fill="#fff" opacity=".4"/>
+  </svg>
+
+  <div class="titlewrap">
+    <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f2b84b" d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/></svg>
+    <h1 id="title">Secret Santa</h1>
+    <svg class="star b" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7fd1ae" d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/></svg>
+  </div>
   <p class="intro" id="intro">Entre ton code personnel pour découvrir à qui tu offres un cadeau.</p>
- 
+
   <form id="form" autocomplete="off">
-    <input id="code" type="text" inputmode="text" placeholder="Ton code" aria-label="Ton code" required>
+    <input id="code" type="text" placeholder="Ton code" aria-label="Ton code" required>
     <button id="go" type="submit">Valider</button>
   </form>
   <div class="error" id="error" role="alert"></div>
- 
-  <section class="tag" id="tag" aria-live="polite">
-    <p class="hello" id="hello"></p>
-    <p class="label">Tu offres un cadeau à</p>
-    <button class="cover" id="reveal" type="button">Révéler le nom</button>
-    <p class="receiver" id="receiver" hidden></p>
-    <p class="note">Garde le secret jusqu’au jour J.</p>
-  </section>
+
+  <div class="hang" id="tag" aria-live="polite">
+    <div class="string"></div>
+    <section class="tag">
+      <p class="hello" id="hello"></p>
+      <p class="label">Tu offres un cadeau à</p>
+      <button class="cover" id="reveal" type="button">Révéler le nom</button>
+      <p class="receiver" id="receiver" hidden></p>
+      <p class="note">Chut… garde le secret jusqu’au jour J.</p>
+    </section>
+  </div>
 </main>
- 
+
+<svg class="holly l" viewBox="0 0 150 120" aria-hidden="true">
+  <g fill="#1f7a52"><path d="M10 110C20 70 55 50 92 62c-14 6-24 18-26 32 14-6 30-6 44 2-22 4-40 14-50 30z"/><path d="M0 90C18 60 40 40 70 40c-10 10-14 20-12 32-14-6-28-6-42 0z" fill="#2a9467"/></g>
+  <g fill="#d62d57"><circle cx="58" cy="78" r="9"/><circle cx="74" cy="88" r="9"/><circle cx="66" cy="68" r="8"/></g>
+  <g fill="#fff" opacity=".5"><circle cx="55" cy="75" r="2.5"/><circle cx="71" cy="85" r="2.5"/><circle cx="63" cy="65" r="2"/></g>
+</svg>
+<svg class="holly r" viewBox="0 0 150 120" aria-hidden="true">
+  <g fill="#1f7a52"><path d="M10 110C20 70 55 50 92 62c-14 6-24 18-26 32 14-6 30-6 44 2-22 4-40 14-50 30z"/><path d="M0 90C18 60 40 40 70 40c-10 10-14 20-12 32-14-6-28-6-42 0z" fill="#2a9467"/></g>
+  <g fill="#d62d57"><circle cx="58" cy="78" r="9"/><circle cx="74" cy="88" r="9"/><circle cx="66" cy="68" r="8"/></g>
+  <g fill="#fff" opacity=".5"><circle cx="55" cy="75" r="2.5"/><circle cx="71" cy="85" r="2.5"/><circle cx="63" cy="65" r="2"/></g>
+</svg>
+
 <script>
-function findEntry(data, rawCode){
-  const code = rawCode.trim().toUpperCase();
-  return data.entries.find(e => String(e.code).toUpperCase() === code) || null;
-}
- 
 const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- Guirlande lumineuse ---- */
+(function(){
+  const W = 1200, colors = ['#d62d57','#f2b84b','#7fd1ae','#f4f8f6'];
+  let svg = `<svg viewBox="0 0 ${W} 64" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"><path d="M-10 6`;
+  const n = 12, step = W / n; let pts = [];
+  for(let i=0;i<n;i++){
+    const x0 = i*step, x1 = x0+step;
+    svg += ` Q ${x0+step/2} 46 ${x1} 6`;
+  }
+  svg += `" fill="none" stroke="#06150f" stroke-width="2.5"/>`;
+  for(let i=0;i<n;i++){
+    for(let k=1;k<=2;k++){
+      const t = k/3, x0=i*step, x1=x0+step;
+      const x = x0 + step*t, y = (1-t)*(1-t)*6 + 2*(1-t)*t*46 + t*t*6;
+      const c = colors[(i*2+k) % colors.length];
+      svg += `<g class="bulb" style="animation-delay:${((i*2+k)%5)*0.45}s"><rect x="${x-3}" y="${y}" width="6" height="7" rx="1" fill="#06150f"/><ellipse cx="${x}" cy="${y+15}" rx="7" ry="10" fill="${c}"/><ellipse cx="${x}" cy="${y+15}" rx="14" ry="17" fill="${c}" opacity=".18"/></g>`;
+    }
+  }
+  $('garland').innerHTML = svg + '</svg>';
+})();
+
+/* ---- Neige ---- */
+(function(){
+  if(reduce) return;
+  const c = $('snow'), g = c.getContext('2d'); let w, h, flakes = [];
+  function size(){ w = c.width = innerWidth; h = c.height = innerHeight; }
+  size(); addEventListener('resize', size);
+  const N = innerWidth < 600 ? 40 : 80;
+  for(let i=0;i<N;i++) flakes.push({x:Math.random()*w,y:Math.random()*h,r:Math.random()*2.6+.8,v:Math.random()*.8+.3,p:Math.random()*6});
+  (function loop(t){
+    g.clearRect(0,0,w,h); g.fillStyle = 'rgba(255,255,255,.8)';
+    for(const f of flakes){
+      f.y += f.v; f.x += Math.sin(t/1500 + f.p) * .4;
+      if(f.y > h + 5){ f.y = -5; f.x = Math.random()*w; }
+      g.globalAlpha = .35 + f.r/4; g.beginPath(); g.arc(f.x,f.y,f.r,0,7); g.fill();
+    }
+    requestAnimationFrame(loop);
+  })(0);
+})();
+
+/* ---- Confettis ---- */
+function burst(){
+  if(reduce) return;
+  const c = $('confetti'), g = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const colors = ['#d62d57','#f2b84b','#7fd1ae','#f4f8f6','#ffd27a'];
+  const ox = innerWidth/2, oy = innerHeight*0.55;
+  const ps = Array.from({length:130}, () => {
+    const a = Math.random()*Math.PI*2, s = Math.random()*9+3;
+    return {x:ox,y:oy,vx:Math.cos(a)*s,vy:Math.sin(a)*s-6,w:Math.random()*8+4,h:Math.random()*5+3,
+            r:Math.random()*6,vr:(Math.random()-.5)*.4,c:colors[Math.random()*colors.length|0]};
+  });
+  let f = 0;
+  (function loop(){
+    g.clearRect(0,0,c.width,c.height);
+    for(const p of ps){
+      p.vy += .22; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      g.save(); g.translate(p.x,p.y); g.rotate(p.r); g.fillStyle = p.c;
+      g.globalAlpha = Math.max(0, 1 - f/110); g.fillRect(-p.w/2,-p.h/2,p.w,p.h); g.restore();
+    }
+    if(++f < 120) requestAnimationFrame(loop); else g.clearRect(0,0,c.width,c.height);
+  })();
+}
+
+/* ---- Logique ---- */
 let data = null;
- 
+function findEntry(d, rawCode){
+  const code = rawCode.trim().toUpperCase();
+  return d.entries.find(e => String(e.code).toUpperCase() === code) || null;
+}
+
 fetch('data.json', {cache:'no-store'})
   .then(r => { if(!r.ok) throw 0; return r.json(); })
   .then(d => {
@@ -94,30 +224,29 @@ fetch('data.json', {cache:'no-store'})
     if(d.title){ $('title').textContent = d.title; document.title = d.title; }
     if(d.message){ $('intro').textContent = d.message; }
   })
-  .catch(() => { $('error').textContent = "Le tirage n’est pas encore publié (data.json introuvable)."; });
- 
-$('form').addEventListener('submit', async ev => {
+  .catch(() => { $('error').textContent = "Le tirage n’est pas encore publié."; });
+
+$('form').addEventListener('submit', ev => {
   ev.preventDefault();
   $('error').textContent = '';
   $('tag').classList.remove('show');
   if(!data){ $('error').textContent = "Le tirage n’est pas encore publié."; return; }
-  $('go').disabled = true; $('go').textContent = '…';
   const res = findEntry(data, $('code').value);
-  $('go').disabled = false; $('go').textContent = 'Valider';
   if(!res){ $('error').textContent = "Code inconnu. Vérifie ta saisie."; return; }
   $('hello').textContent = 'Bonjour ' + res.giver + ' !';
   $('receiver').textContent = res.receiver;
   $('receiver').hidden = true; $('receiver').classList.remove('pop');
   $('reveal').hidden = false;
+  void $('tag').offsetWidth;
   $('tag').classList.add('show');
 });
- 
+
 $('reveal').addEventListener('click', () => {
   $('reveal').hidden = true;
   $('receiver').hidden = false;
   $('receiver').classList.add('pop');
+  burst();
 });
 </script>
 </body>
 </html>
- 
