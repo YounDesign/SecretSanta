@@ -1,26 +1,43 @@
 {
-  "title": "Le secret Santa d'Etables",
-  "message": "SPONSORISE PAR YOUN DESIGN",
-  "entries": [
+  "version": 2,
+  "draws": [
     {
-      "code": "2",
-      "giver": "Pauline",
-      "receiver": "Marina soares"
-    },
-    {
-      "code": "1",
-      "giver": "Younoussa",
-      "receiver": "Pauline"
-    },
-    {
-      "code": "3",
-      "giver": "Marina soares",
-      "receiver": "qp"
-    },
-    {
-      "code": "4",
-      "giver": "qp",
-      "receiver": "Younoussa"
+      "id": "6sezwmd",
+      "name": "Etables",
+      "title": "Le secret Santa d'Etables",
+      "message": "SPONSORISE PAR YOUN DESIGN",
+      "budget": "",
+      "date": "",
+      "entries": [
+        {
+          "code": "3",
+          "giver": "Marina soares",
+          "receiver": "qp",
+          "wish": "",
+          "mine": ""
+        },
+        {
+          "code": "2",
+          "giver": "Pauline",
+          "receiver": "Younoussa",
+          "wish": "",
+          "mine": ""
+        },
+        {
+          "code": "4",
+          "giver": "qp",
+          "receiver": "Marina soares",
+          "wish": "",
+          "mine": ""
+        },
+        {
+          "code": "1",
+          "giver": "Younoussa",
+          "receiver": "Pauline",
+          "wish": "",
+          "mine": ""
+        }
+      ]
     }
   ]
 }
