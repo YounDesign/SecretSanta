@@ -5,7 +5,7 @@ Site statique (GitHub Pages) : chaque participant entre son code et découvre la
 ## Fichiers
 - `index.html` : page des participants
 - `admin.html` : page d'administration (participants, interdictions, obligations, tirage)
-- `data.json` : tirage chiffré (à remplacer après chaque tirage)
+- `data.json` : tirage (à remplacer après chaque tirage)
 
 ## Utilisation
 1. Ouvre `admin.html` (en local ou sur ton site) et ajoute les participants.
@@ -17,7 +17,6 @@ Site statique (GitHub Pages) : chaque participant entre son code et découvre la
 ## Mise en ligne
 Dépôt GitHub > Settings > Pages > Branch `main`, dossier `/ (root)`.
 
-## Sécurité
-Le résultat de chaque personne est chiffré (AES-GCM, clé dérivée du code via PBKDF2).
-Sans le code, `data.json` ne révèle rien. Mais un code court peut être deviné par force brute :
-garde les codes générés (6 caractères) plutôt que des codes de 3 chiffres.
+## Remarque
+`data.json` est en clair (pas de chiffrement) : quelqu'un qui ouvre son adresse peut lire tout le tirage.
+Ne partage que le lien de la page participants.
