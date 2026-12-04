@@ -53,7 +53,7 @@
   <h1>Secret Santa – administration</h1>
   <p>Ajoute les participants, règle les contraintes, lance le tirage, puis publie <code>data.json</code>.</p>
 </header>
-
+ 
 <main>
   <section>
     <h2>Événement</h2>
@@ -63,7 +63,7 @@
       <input type="text" id="evMsg" placeholder="Message (ex : Budget 20 €, cadeau le 20 décembre)">
     </div>
   </section>
-
+ 
   <section>
     <h2>Participants</h2>
     <p class="hint">Le code est généré automatiquement ; tu peux aussi en saisir un (au moins 4 caractères, mieux vaut 6 ou plus).</p>
@@ -74,7 +74,7 @@
     </div>
     <ul id="plist"></ul>
   </section>
-
+ 
   <section>
     <h2>Interdictions</h2>
     <p class="hint">« A ne peut pas tomber sur B ».</p>
@@ -87,7 +87,7 @@
     </div>
     <ul id="flist"></ul>
   </section>
-
+ 
   <section>
     <h2>Obligations</h2>
     <p class="hint">« A doit offrir à B ». Ces paires sont fixées avant le tirage du reste.</p>
@@ -99,7 +99,7 @@
     </div>
     <ul id="mlist"></ul>
   </section>
-
+ 
   <section id="sec-result">
     <h2>Tirage</h2>
     <p class="hint">Le résultat reste flouté pour que l’administrateur puisse jouer aussi. Tu peux relancer autant de fois que nécessaire avant de publier.</p>
@@ -116,10 +116,10 @@
     </table>
     <div class="tabs-note noprint">
       <strong>Publication :</strong> remplace <code>data.json</code> dans ton dépôt GitHub par le fichier téléchargé,
-      puis envoie à chacun son code. Seuls les codes permettent de déchiffrer le résultat.
+      puis envoie à chacun son code. Le fichier est en clair : ne partage pas son lien.
     </div>
   </section>
-
+ 
   <section class="noprint">
     <h2>Sauvegarde de la configuration</h2>
     <p class="hint">Les données sont gardées dans ce navigateur. Exporte-les pour les sauvegarder ou les ouvrir ailleurs.</p>
@@ -131,41 +131,41 @@
     </div>
   </section>
 </main>
-
+ 
 <script>
 /* ---------- État ---------- */
 const STORE = 'secret-santa-admin-v1';
 let S = {title:'', message:'', people:[], forb:[], must:[]};
 let lastDraw = null;     // {giverId: receiverId}
 let revealed = false;
-
+ 
 const $ = id => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2,9);
 const nameOf = id => (S.people.find(p => p.id === id) || {name:'?'}).name;
-
+ 
 function save(){ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(_){} }
 function load(){ try{ const r = localStorage.getItem(STORE); if(r) S = Object.assign(S, JSON.parse(r)); }catch(_){} }
-
+ 
 /* ---------- Codes ---------- */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans O/0/I/1
 function genCode(){
   const a = new Uint32Array(6); crypto.getRandomValues(a);
   return Array.from(a, n => ALPHABET[n % ALPHABET.length]).join('');
 }
-
+ 
 /* ---------- Tirage ---------- */
 function shuffle(a){
   a = a.slice();
   for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; }
   return a;
 }
-
+ 
 function runDraw(){
   const ids = S.people.map(p => p.id);
   if(ids.length < 2) throw new Error('Ajoute au moins 2 participants.');
   const banned = new Set(S.forb.map(f => f.from+'>'+f.to));
   const assign = {}, taken = new Set();
-
+ 
   for(const m of S.must){
     if(m.from === m.to) throw new Error(nameOf(m.from)+' ne peut pas s’offrir un cadeau à soi-même.');
     if(banned.has(m.from+'>'+m.to)) throw new Error('Conflit : '+nameOf(m.from)+' → '+nameOf(m.to)+' est à la fois obligatoire et interdit.');
@@ -173,13 +173,13 @@ function runDraw(){
     if(taken.has(m.to) && assign[m.from] !== m.to) throw new Error(nameOf(m.to)+' est imposé comme receveur à deux personnes.');
     assign[m.from] = m.to; taken.add(m.to);
   }
-
+ 
   const givers = ids.filter(i => !(i in assign));
   const receivers = ids.filter(i => !taken.has(i));
   const opts = {};
   for(const g of givers) opts[g] = receivers.filter(r => r !== g && !banned.has(g+'>'+r));
   for(const g of givers) if(!opts[g].length) throw new Error('Aucun receveur possible pour '+nameOf(g)+'. Assouplis les contraintes.');
-
+ 
   let nodes = 0;
   function solve(remaining, free){
     if(!remaining.length) return true;
@@ -199,42 +199,25 @@ function runDraw(){
     throw new Error('Aucun tirage possible avec ces contraintes. Retire une interdiction ou une obligation.');
   return assign;
 }
-
-/* ---------- Chiffrement ---------- */
-const enc = new TextEncoder();
-const ITER = 150000;
-const toB64 = u8 => btoa(String.fromCharCode(...u8));
-
-async function encryptFor(code, payload){
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const base = await crypto.subtle.importKey('raw', enc.encode(code.trim().toUpperCase()), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:ITER, hash:'SHA-256'},
-    base, {name:'AES-GCM', length:256}, false, ['encrypt']);
-  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(JSON.stringify(payload))));
-  return {s:toB64(salt), iv:toB64(iv), c:toB64(ct)};
+ 
+/* ---------- Fichier de données (en clair) ---------- */
+function buildDataFile(){
+  const entries = S.people.map(p => ({code:p.code, giver:p.name, receiver:nameOf(lastDraw[p.id])}));
+  return {title:S.title, message:S.message, entries:shuffle(entries)};
 }
-
-async function buildDataFile(){
-  const entries = [];
-  for(const p of S.people){
-    entries.push(await encryptFor(p.code, {giver:p.name, receiver:nameOf(lastDraw[p.id])}));
-  }
-  return {title:S.title, message:S.message, iterations:ITER, entries:shuffle(entries)};
-}
-
+ 
 /* ---------- Rendu ---------- */
 function opt(sel, keep){
   sel.innerHTML = S.people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   if(keep && S.people.some(p=>p.id===keep)) sel.value = keep;
 }
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
+ 
 function listHtml(arr, render, kind){
   if(!arr.length) return '<li class="empty">Aucun pour l’instant.</li>';
   return arr.map((x,i) => `<li><span>${render(x)}</span><button class="small ghost" data-del="${kind}" data-i="${i}">Supprimer</button></li>`).join('');
 }
-
+ 
 function render(){
   $('evTitle').value = S.title; $('evMsg').value = S.message;
   $('plist').innerHTML = S.people.length ? S.people.map((p,i) =>
@@ -249,7 +232,7 @@ function render(){
   $('mlist').innerHTML = listHtml(S.must, m => `${esc(nameOf(m.from))} <span class="arrow">doit offrir à</span> ${esc(nameOf(m.to))}`, 'm');
   renderResult();
 }
-
+ 
 function renderResult(){
   const t = $('resTable');
   if(!lastDraw){ t.hidden = true; return; }
@@ -258,15 +241,15 @@ function renderResult(){
     `<tr><td>${esc(p.name)}</td><td><code>${esc(p.code)}</code></td>
      <td class="resCol ${revealed?'':'blur'}">${esc(nameOf(lastDraw[p.id]))}</td></tr>`).join('');
 }
-
+ 
 function status(msg, kind){ const s=$('status'); s.textContent = msg; s.className = 'status ' + (kind||''); }
-
+ 
 function invalidate(){ lastDraw = null; $('dlBtn').disabled = true; $('peekBtn').disabled = true; status(''); }
-
+ 
 /* ---------- Actions ---------- */
 $('evTitle').oninput = e => { S.title = e.target.value; save(); };
 $('evMsg').oninput = e => { S.message = e.target.value; save(); };
-
+ 
 $('addP').onclick = () => {
   const name = $('pName').value.trim();
   if(!name) return;
@@ -280,7 +263,7 @@ $('addP').onclick = () => {
   $('pName').focus();
 };
 $('pName').onkeydown = $('pCode').onkeydown = e => { if(e.key==='Enter') $('addP').click(); };
-
+ 
 function addPair(list, fromId, toId, both){
   if(fromId === toId){ status('Choisis deux personnes différentes.', 'err'); return; }
   const add = (a,b) => { if(!list.some(x => x.from===a && x.to===b)) list.push({from:a,to:b}); };
@@ -289,7 +272,7 @@ function addPair(list, fromId, toId, both){
 }
 $('addF').onclick = () => addPair(S.forb, $('fFrom').value, $('fTo').value, $('fBoth').checked);
 $('addM').onclick = () => addPair(S.must, $('mFrom').value, $('mTo').value, false);
-
+ 
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-del]');
   if(d){
@@ -310,7 +293,7 @@ document.addEventListener('click', e => {
     invalidate(); save(); render();
   }
 });
-
+ 
 $('drawBtn').onclick = () => {
   try{
     lastDraw = runDraw(); revealed = false;
@@ -320,22 +303,18 @@ $('drawBtn').onclick = () => {
   }catch(err){ lastDraw = null; $('dlBtn').disabled = true; $('peekBtn').disabled = true; renderResult(); status(err.message, 'err'); }
 };
 $('peekBtn').onclick = () => { revealed = !revealed; renderResult(); };
-
+ 
 function download(name, text){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], {type:'application/json'}));
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
-$('dlBtn').onclick = async () => {
+$('dlBtn').onclick = () => {
   if(!lastDraw) return;
-  $('dlBtn').disabled = true; status('Chiffrement en cours…');
-  try{
-    download('data.json', JSON.stringify(await buildDataFile()));
-    status('data.json téléchargé. Remplace-le dans ton dépôt GitHub.', 'ok');
-  }catch(err){ status('Erreur de chiffrement : ' + err.message, 'err'); }
-  $('dlBtn').disabled = false;
+  download('data.json', JSON.stringify(buildDataFile(), null, 2));
+  status('data.json téléchargé. Remplace-le dans ton dépôt GitHub.', 'ok');
 };
-
+ 
 $('printBtn').onclick = () => {
   if(!S.people.length){ status('Ajoute des participants d’abord.', 'err'); return; }
   const wasHidden = !revealed; revealed = false; renderResult();
@@ -347,7 +326,7 @@ $('printBtn').onclick = () => {
   document.querySelectorAll('.resCol').forEach(e => e.style.display='');
   if(!lastDraw) $('resTable').hidden = true;
 };
-
+ 
 $('expCfg').onclick = () => download('secret-santa-config.json', JSON.stringify(S, null, 2));
 $('impCfgBtn').onclick = () => $('impCfg').click();
 $('impCfg').onchange = async e => {
@@ -365,8 +344,9 @@ $('resetBtn').onclick = () => {
   S = {title:'', message:'', people:[], forb:[], must:[]};
   invalidate(); save(); render();
 };
-
+ 
 load(); render();
 </script>
 </body>
 </html>
+ 
