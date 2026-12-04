@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Secret Santa – Administration</title>
+<style>
+  :root{
+    --bg:#eef2f0; --card:#fff; --ink:#10241e; --muted:#5b6b65; --line:#d5ddd9;
+    --green:#12332b; --berry:#c2264b; --gold:#e8b04a;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45}
+  header{background:var(--green);color:#f3f6f4;padding:28px 24px}
+  header h1{font-family:var(--serif);margin:0;font-size:1.8rem}
+  header p{margin:6px 0 0;opacity:.75}
+  main{max-width:860px;margin:0 auto;padding:24px;display:grid;gap:20px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+  h2{font-family:var(--serif);font-size:1.25rem;margin:0 0 4px}
+  .hint{color:var(--muted);font-size:.9rem;margin:0 0 14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=text],select{padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:1rem;background:#fff;color:var(--ink);min-width:0}
+  input[type=text]{flex:1 1 160px}
+  select{flex:1 1 140px}
+  button{padding:9px 14px;border:0;border-radius:8px;font-size:.95rem;font-weight:600;cursor:pointer;background:var(--green);color:#fff}
+  button.berry{background:var(--berry)}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  button.small{padding:5px 9px;font-size:.85rem}
+  button:hover{filter:brightness(1.12)}
+  :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  ul{list-style:none;margin:14px 0 0;padding:0}
+  li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+  li .code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#eef2f0;padding:2px 8px;border-radius:6px;margin-left:8px}
+  .empty{color:var(--muted);padding:8px 0}
+  label.chk{display:flex;gap:6px;align-items:center;font-size:.9rem;color:var(--muted)}
+  .arrow{color:var(--muted)}
+  .status{margin-top:12px;font-size:.95rem;min-height:1.3em}
+  .status.err{color:var(--berry);font-weight:600}
+  .status.ok{color:#1c6b4a;font-weight:600}
+  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:.95rem}
+  th,td{text-align:left;padding:7px 8px;border-top:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600}
+  .blur{filter:blur(6px);user-select:none}
+  .tabs-note{background:#fff7e0;border:1px solid #f0d58a;padding:10px 12px;border-radius:8px;font-size:.9rem;margin-top:14px}
+  @media print{header,section:not(#sec-result) ,.noprint{display:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Secret Santa – administration</h1>
+  <p>Ajoute les participants, règle les contraintes, lance le tirage, puis publie <code>data.json</code>.</p>
+</header>
+
+<main>
+  <section>
+    <h2>Événement</h2>
+    <p class="hint">Titre et message affichés sur la page des participants.</p>
+    <div class="row">
+      <input type="text" id="evTitle" placeholder="Titre (ex : Secret Santa 2026)">
+      <input type="text" id="evMsg" placeholder="Message (ex : Budget 20 €, cadeau le 20 décembre)">
+    </div>
+  </section>
+
+  <section>
+    <h2>Participants</h2>
+    <p class="hint">Le code est généré automatiquement ; tu peux aussi en saisir un (au moins 4 caractères, mieux vaut 6 ou plus).</p>
+    <div class="row">
+      <input type="text" id="pName" placeholder="Prénom / nom">
+      <input type="text" id="pCode" placeholder="Code (optionnel)" maxlength="20">
+      <button id="addP">Ajouter</button>
+    </div>
+    <ul id="plist"></ul>
+  </section>
+
+  <section>
+    <h2>Interdictions</h2>
+    <p class="hint">« A ne peut pas tomber sur B ».</p>
+    <div class="row">
+      <select id="fFrom" aria-label="Donneur"></select>
+      <span class="arrow">ne peut pas offrir à</span>
+      <select id="fTo" aria-label="Receveur"></select>
+      <label class="chk"><input type="checkbox" id="fBoth"> dans les deux sens</label>
+      <button id="addF">Ajouter</button>
+    </div>
+    <ul id="flist"></ul>
+  </section>
+
+  <section>
+    <h2>Obligations</h2>
+    <p class="hint">« A doit offrir à B ». Ces paires sont fixées avant le tirage du reste.</p>
+    <div class="row">
+      <select id="mFrom" aria-label="Donneur"></select>
+      <span class="arrow">doit offrir à</span>
+      <select id="mTo" aria-label="Receveur"></select>
+      <button id="addM">Ajouter</button>
+    </div>
+    <ul id="mlist"></ul>
+  </section>
+
+  <section id="sec-result">
+    <h2>Tirage</h2>
+    <p class="hint">Le résultat reste flouté pour que l’administrateur puisse jouer aussi. Tu peux relancer autant de fois que nécessaire avant de publier.</p>
+    <div class="row noprint">
+      <button class="berry" id="drawBtn">Lancer le tirage</button>
+      <button id="dlBtn" disabled>Télécharger data.json</button>
+      <button class="ghost" id="peekBtn" disabled>Afficher / masquer le résultat</button>
+      <button class="ghost" id="printBtn">Imprimer les codes</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+    <table id="resTable" hidden>
+      <thead><tr><th>Participant</th><th>Code</th><th class="resCol">Offre à</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="tabs-note noprint">
+      <strong>Publication :</strong> remplace <code>data.json</code> dans ton dépôt GitHub par le fichier téléchargé,
+      puis envoie à chacun son code. Seuls les codes permettent de déchiffrer le résultat.
+    </div>
+  </section>
+
+  <section class="noprint">
+    <h2>Sauvegarde de la configuration</h2>
+    <p class="hint">Les données sont gardées dans ce navigateur. Exporte-les pour les sauvegarder ou les ouvrir ailleurs.</p>
+    <div class="row">
+      <button class="ghost" id="expCfg">Exporter la config</button>
+      <button class="ghost" id="impCfgBtn">Importer une config</button>
+      <input type="file" id="impCfg" accept=".json" hidden>
+      <button class="ghost" id="resetBtn">Tout effacer</button>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---------- État ---------- */
+const STORE = 'secret-santa-admin-v1';
+let S = {title:'', message:'', people:[], forb:[], must:[]};
+let lastDraw = null;     // {giverId: receiverId}
+let revealed = false;
+
+const $ = id => document.getElementById(id);
+const uid = () => Math.random().toString(36).slice(2,9);
+const nameOf = id => (S.people.find(p => p.id === id) || {name:'?'}).name;
+
+function save(){ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(_){} }
+function load(){ try{ const r = localStorage.getItem(STORE); if(r) S = Object.assign(S, JSON.parse(r)); }catch(_){} }
+
+/* ---------- Codes ---------- */
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sans O/0/I/1
+function genCode(){
+  const a = new Uint32Array(6); crypto.getRandomValues(a);
+  return Array.from(a, n => ALPHABET[n % ALPHABET.length]).join('');
+}
+
+/* ---------- Tirage ---------- */
+function shuffle(a){
+  a = a.slice();
+  for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; }
+  return a;
+}
+
+function runDraw(){
+  const ids = S.people.map(p => p.id);
+  if(ids.length < 2) throw new Error('Ajoute au moins 2 participants.');
+  const banned = new Set(S.forb.map(f => f.from+'>'+f.to));
+  const assign = {}, taken = new Set();
+
+  for(const m of S.must){
+    if(m.from === m.to) throw new Error(nameOf(m.from)+' ne peut pas s’offrir un cadeau à soi-même.');
+    if(banned.has(m.from+'>'+m.to)) throw new Error('Conflit : '+nameOf(m.from)+' → '+nameOf(m.to)+' est à la fois obligatoire et interdit.');
+    if(assign[m.from] && assign[m.from] !== m.to) throw new Error(nameOf(m.from)+' a deux obligations différentes.');
+    if(taken.has(m.to) && assign[m.from] !== m.to) throw new Error(nameOf(m.to)+' est imposé comme receveur à deux personnes.');
+    assign[m.from] = m.to; taken.add(m.to);
+  }
+
+  const givers = ids.filter(i => !(i in assign));
+  const receivers = ids.filter(i => !taken.has(i));
+  const opts = {};
+  for(const g of givers) opts[g] = receivers.filter(r => r !== g && !banned.has(g+'>'+r));
+  for(const g of givers) if(!opts[g].length) throw new Error('Aucun receveur possible pour '+nameOf(g)+'. Assouplis les contraintes.');
+
+  let nodes = 0;
+  function solve(remaining, free){
+    if(!remaining.length) return true;
+    if(++nodes > 200000) return false;
+    // le plus contraint d'abord
+    remaining = remaining.slice().sort((a,b) =>
+      opts[a].filter(r=>free.has(r)).length - opts[b].filter(r=>free.has(r)).length);
+    const g = remaining[0], rest = remaining.slice(1);
+    for(const r of shuffle(opts[g].filter(r => free.has(r)))){
+      assign[g] = r; free.delete(r);
+      if(solve(rest, free)) return true;
+      free.add(r); delete assign[g];
+    }
+    return false;
+  }
+  if(!solve(givers, new Set(receivers)))
+    throw new Error('Aucun tirage possible avec ces contraintes. Retire une interdiction ou une obligation.');
+  return assign;
+}
+
+/* ---------- Chiffrement ---------- */
+const enc = new TextEncoder();
+const ITER = 150000;
+const toB64 = u8 => btoa(String.fromCharCode(...u8));
+
+async function encryptFor(code, payload){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const base = await crypto.subtle.importKey('raw', enc.encode(code.trim().toUpperCase()), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:ITER, hash:'SHA-256'},
+    base, {name:'AES-GCM', length:256}, false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(JSON.stringify(payload))));
+  return {s:toB64(salt), iv:toB64(iv), c:toB64(ct)};
+}
+
+async function buildDataFile(){
+  const entries = [];
+  for(const p of S.people){
+    entries.push(await encryptFor(p.code, {giver:p.name, receiver:nameOf(lastDraw[p.id])}));
+  }
+  return {title:S.title, message:S.message, iterations:ITER, entries:shuffle(entries)};
+}
+
+/* ---------- Rendu ---------- */
+function opt(sel, keep){
+  sel.innerHTML = S.people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  if(keep && S.people.some(p=>p.id===keep)) sel.value = keep;
+}
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function listHtml(arr, render, kind){
+  if(!arr.length) return '<li class="empty">Aucun pour l’instant.</li>';
+  return arr.map((x,i) => `<li><span>${render(x)}</span><button class="small ghost" data-del="${kind}" data-i="${i}">Supprimer</button></li>`).join('');
+}
+
+function render(){
+  $('evTitle').value = S.title; $('evMsg').value = S.message;
+  $('plist').innerHTML = S.people.length ? S.people.map((p,i) =>
+    `<li><span>${esc(p.name)}<span class="code">${esc(p.code)}</span></span>
+     <span><button class="small ghost" data-newcode="${i}">Nouveau code</button>
+     <button class="small ghost" data-del="p" data-i="${i}">Supprimer</button></span></li>`).join('')
+    : '<li class="empty">Aucun participant pour l’instant.</li>';
+  for(const id of ['fFrom','fTo','mFrom','mTo']){ const s=$(id), v=s.value; opt(s, v); }
+  if($('fTo').options.length > 1 && $('fFrom').value === $('fTo').value) $('fTo').selectedIndex = 1;
+  if($('mTo').options.length > 1 && $('mFrom').value === $('mTo').value) $('mTo').selectedIndex = 1;
+  $('flist').innerHTML = listHtml(S.forb, f => `${esc(nameOf(f.from))} <span class="arrow">ne offre pas à</span> ${esc(nameOf(f.to))}`, 'f');
+  $('mlist').innerHTML = listHtml(S.must, m => `${esc(nameOf(m.from))} <span class="arrow">doit offrir à</span> ${esc(nameOf(m.to))}`, 'm');
+  renderResult();
+}
+
+function renderResult(){
+  const t = $('resTable');
+  if(!lastDraw){ t.hidden = true; return; }
+  t.hidden = false;
+  t.querySelector('tbody').innerHTML = S.people.map(p =>
+    `<tr><td>${esc(p.name)}</td><td><code>${esc(p.code)}</code></td>
+     <td class="resCol ${revealed?'':'blur'}">${esc(nameOf(lastDraw[p.id]))}</td></tr>`).join('');
+}
+
+function status(msg, kind){ const s=$('status'); s.textContent = msg; s.className = 'status ' + (kind||''); }
+
+function invalidate(){ lastDraw = null; $('dlBtn').disabled = true; $('peekBtn').disabled = true; status(''); }
+
+/* ---------- Actions ---------- */
+$('evTitle').oninput = e => { S.title = e.target.value; save(); };
+$('evMsg').oninput = e => { S.message = e.target.value; save(); };
+
+$('addP').onclick = () => {
+  const name = $('pName').value.trim();
+  if(!name) return;
+  let code = $('pCode').value.trim().toUpperCase() || genCode();
+  if(code.length < 4){ status('Le code doit faire au moins 4 caractères.', 'err'); return; }
+  if(S.people.some(p => p.code === code)){ status('Ce code est déjà utilisé.', 'err'); return; }
+  if(S.people.some(p => p.name.toLowerCase() === name.toLowerCase())){ status('Ce nom existe déjà.', 'err'); return; }
+  S.people.push({id:uid(), name, code});
+  $('pName').value = ''; $('pCode').value = '';
+  invalidate(); save(); render();
+  $('pName').focus();
+};
+$('pName').onkeydown = $('pCode').onkeydown = e => { if(e.key==='Enter') $('addP').click(); };
+
+function addPair(list, fromId, toId, both){
+  if(fromId === toId){ status('Choisis deux personnes différentes.', 'err'); return; }
+  const add = (a,b) => { if(!list.some(x => x.from===a && x.to===b)) list.push({from:a,to:b}); };
+  add(fromId, toId); if(both) add(toId, fromId);
+  invalidate(); save(); render();
+}
+$('addF').onclick = () => addPair(S.forb, $('fFrom').value, $('fTo').value, $('fBoth').checked);
+$('addM').onclick = () => addPair(S.must, $('mFrom').value, $('mTo').value, false);
+
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if(d){
+    const i = +d.dataset.i, k = d.dataset.del;
+    if(k==='p'){
+      const id = S.people[i].id;
+      S.people.splice(i,1);
+      S.forb = S.forb.filter(x => x.from!==id && x.to!==id);
+      S.must = S.must.filter(x => x.from!==id && x.to!==id);
+    } else if(k==='f') S.forb.splice(i,1);
+    else S.must.splice(i,1);
+    invalidate(); save(); render(); return;
+  }
+  const n = e.target.closest('[data-newcode]');
+  if(n){
+    let c; do{ c = genCode(); }while(S.people.some(p => p.code===c));
+    S.people[+n.dataset.newcode].code = c;
+    invalidate(); save(); render();
+  }
+});
+
+$('drawBtn').onclick = () => {
+  try{
+    lastDraw = runDraw(); revealed = false;
+    $('dlBtn').disabled = false; $('peekBtn').disabled = false;
+    status('Tirage réussi. Télécharge data.json et publie-le dans ton dépôt.', 'ok');
+    renderResult();
+  }catch(err){ lastDraw = null; $('dlBtn').disabled = true; $('peekBtn').disabled = true; renderResult(); status(err.message, 'err'); }
+};
+$('peekBtn').onclick = () => { revealed = !revealed; renderResult(); };
+
+function download(name, text){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+$('dlBtn').onclick = async () => {
+  if(!lastDraw) return;
+  $('dlBtn').disabled = true; status('Chiffrement en cours…');
+  try{
+    download('data.json', JSON.stringify(await buildDataFile()));
+    status('data.json téléchargé. Remplace-le dans ton dépôt GitHub.', 'ok');
+  }catch(err){ status('Erreur de chiffrement : ' + err.message, 'err'); }
+  $('dlBtn').disabled = false;
+};
+
+$('printBtn').onclick = () => {
+  if(!S.people.length){ status('Ajoute des participants d’abord.', 'err'); return; }
+  const wasHidden = !revealed; revealed = false; renderResult();
+  $('resTable').hidden = false;
+  if(!lastDraw) $('resTable').querySelector('tbody').innerHTML = S.people.map(p =>
+    `<tr><td>${esc(p.name)}</td><td><code>${esc(p.code)}</code></td><td class="resCol"></td></tr>`).join('');
+  document.querySelectorAll('.resCol').forEach(e => e.style.display='none');
+  window.print();
+  document.querySelectorAll('.resCol').forEach(e => e.style.display='');
+  if(!lastDraw) $('resTable').hidden = true;
+};
+
+$('expCfg').onclick = () => download('secret-santa-config.json', JSON.stringify(S, null, 2));
+$('impCfgBtn').onclick = () => $('impCfg').click();
+$('impCfg').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const c = JSON.parse(await f.text());
+    if(!Array.isArray(c.people)) throw 0;
+    S = {title:c.title||'', message:c.message||'', people:c.people, forb:c.forb||[], must:c.must||[]};
+    invalidate(); save(); render(); status('Configuration importée.', 'ok');
+  }catch(_){ status('Fichier de configuration invalide.', 'err'); }
+  e.target.value = '';
+};
+$('resetBtn').onclick = () => {
+  if(!confirm('Tout effacer (participants, contraintes, tirage) ?')) return;
+  S = {title:'', message:'', people:[], forb:[], must:[]};
+  invalidate(); save(); render();
+};
+
+load(); render();
+</script>
+</body>
+</html>

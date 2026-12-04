@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa</title>
+<style>
+  :root{
+    --bg:#12332b; --bg2:#0c231d; --paper:#f3f6f4; --ink:#10241e; --berry:#c2264b; --gold:#e8b04a;
+    --serif: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:radial-gradient(1200px 600px at 50% -10%,#1d4a3f 0%,var(--bg) 45%,var(--bg2) 100%);
+    color:var(--paper);font-family:var(--sans);display:grid;place-items:center;padding:24px;
+  }
+  main{width:100%;max-width:420px;text-align:center}
+  h1{font-family:var(--serif);font-weight:600;font-size:2.4rem;margin:0 0 8px;letter-spacing:.01em}
+  .intro{margin:0 0 32px;opacity:.8;line-height:1.5}
+  form{display:flex;gap:8px}
+  input{
+    flex:1;min-width:0;padding:14px 16px;font-size:1.1rem;border-radius:10px;border:2px solid transparent;
+    background:var(--paper);color:var(--ink);text-align:center;letter-spacing:.15em;text-transform:uppercase;
+  }
+  input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  button{
+    padding:14px 20px;font-size:1rem;font-weight:600;border:0;border-radius:10px;cursor:pointer;
+    background:var(--berry);color:#fff;
+  }
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.6;cursor:wait}
+  .error{margin-top:16px;color:#ffb3c2;min-height:1.4em}
+  /* Étiquette cadeau */
+  .tag{
+    display:none;margin-top:8px;background:var(--paper);color:var(--ink);border-radius:6px 6px 14px 14px;
+    padding:56px 24px 28px;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.35);
+    clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%);
+  }
+  .tag.show{display:block}
+  .tag::before{content:"";position:absolute;top:16px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--bg)}
+  .hello{margin:0 0 4px;opacity:.7}
+  .label{margin:0 0 16px}
+  .receiver{
+    font-family:var(--serif);font-size:2.2rem;font-weight:700;color:var(--berry);margin:0;min-height:1.3em;
+    word-break:break-word;
+  }
+  .cover{
+    margin-top:8px;width:100%;background:var(--ink);color:var(--paper);
+  }
+  .receiver[hidden]{display:none}
+  .note{margin:20px 0 0;font-size:.9rem;opacity:.65}
+  .msg{margin:0 0 16px;font-style:italic;opacity:.9}
+  @media (prefers-reduced-motion:no-preference){
+    .receiver.pop{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+    @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Secret Santa</h1>
+  <p class="intro" id="intro">Entre ton code personnel pour découvrir à qui tu offres un cadeau.</p>
+
+  <form id="form" autocomplete="off">
+    <input id="code" type="text" inputmode="text" placeholder="Ton code" aria-label="Ton code" required>
+    <button id="go" type="submit">Valider</button>
+  </form>
+  <div class="error" id="error" role="alert"></div>
+
+  <section class="tag" id="tag" aria-live="polite">
+    <p class="hello" id="hello"></p>
+    <p class="label">Tu offres un cadeau à</p>
+    <button class="cover" id="reveal" type="button">Révéler le nom</button>
+    <p class="receiver" id="receiver" hidden></p>
+    <p class="note">Garde le secret jusqu’au jour J.</p>
+  </section>
+</main>
+
+<script>
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+async function deriveKey(code, salt, iterations){
+  const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2', salt, iterations, hash:'SHA-256'},
+    base, {name:'AES-GCM', length:256}, false, ['decrypt']
+  );
+}
+
+async function findEntry(data, rawCode){
+  const code = rawCode.trim().toUpperCase();
+  for(const e of data.entries){
+    try{
+      const key = await deriveKey(code, b64(e.s), data.iterations);
+      const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(e.iv)}, key, b64(e.c));
+      return JSON.parse(dec.decode(plain));
+    }catch(_){ /* ce n'est pas le bon code pour cette entrée */ }
+  }
+  return null;
+}
+
+const $ = id => document.getElementById(id);
+let data = null;
+
+fetch('data.json', {cache:'no-store'})
+  .then(r => { if(!r.ok) throw 0; return r.json(); })
+  .then(d => {
+    data = d;
+    if(d.title){ $('title').textContent = d.title; document.title = d.title; }
+    if(d.message){ $('intro').textContent = d.message; }
+  })
+  .catch(() => { $('error').textContent = "Le tirage n’est pas encore publié (data.json introuvable)."; });
+
+$('form').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  $('error').textContent = '';
+  $('tag').classList.remove('show');
+  if(!data){ $('error').textContent = "Le tirage n’est pas encore publié."; return; }
+  $('go').disabled = true; $('go').textContent = '…';
+  const res = await findEntry(data, $('code').value);
+  $('go').disabled = false; $('go').textContent = 'Valider';
+  if(!res){ $('error').textContent = "Code inconnu. Vérifie ta saisie."; return; }
+  $('hello').textContent = 'Bonjour ' + res.giver + ' !';
+  $('receiver').textContent = res.receiver;
+  $('receiver').hidden = true; $('receiver').classList.remove('pop');
+  $('reveal').hidden = false;
+  $('tag').classList.add('show');
+});
+
+$('reveal').addEventListener('click', () => {
+  $('reveal').hidden = true;
+  $('receiver').hidden = false;
+  $('receiver').classList.add('pop');
+});
+</script>
+</body>
+</html>
