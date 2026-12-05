@@ -153,12 +153,14 @@
   <section id="sec-result">
     <h2><span aria-hidden="true">🎲</span>Tirage</h2>
     <p class="hint">Le résultat reste flouté pour que tu puisses jouer aussi. Une fois le tirage fait, inutile de le relancer pour changer un code, une date, un budget ou des idées de cadeaux : il suffit de republier.</p>
+    <label class="chk noprint" style="margin-bottom:10px"><input type="checkbox" id="loopChk"> <span><b>Boucle complète</b> : un seul cercle qui passe par tout le monde (A → B → C → … → A), sans petits groupes séparés ni échanges à deux.</span></label>
     <div class="row noprint">
       <button class="berry" id="drawBtn">Lancer le tirage</button>
       <button class="ghost" id="peekBtn" disabled>Afficher / masquer le résultat</button>
       <button class="ghost" id="printBtn">Imprimer les codes</button>
     </div>
     <div class="status" id="status" role="status"></div>
+    <p id="loopInfo" class="hint" hidden></p>
     <table id="resTable" hidden>
       <thead><tr><th>Participant</th><th>Code</th><th class="resCol">Offre à</th></tr></thead>
       <tbody></tbody>
@@ -246,7 +248,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 /* ---------- État ---------- */
 const STORE = 'secret-santa-admin-v1';
 function blank(name){
-  return {id:uid(), name:name||'Tirage 1', title:'', message:'', budget:'', date:'', people:[], forb:[], must:[], result:null};
+  return {id:uid(), name:name||'Tirage 1', title:'', message:'', budget:'', date:'', people:[], forb:[], must:[], loop:false, result:null};
 }
 let S = {draws:[blank()], cur:null, gh:null};
 S.cur = S.draws[0].id;
@@ -285,6 +287,34 @@ function shuffle(a){
   for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; }
   return a;
 }
+// Boucle complète : un seul cercle A→B→C→…→A qui passe par tout le monde
+function runLoop(ids, banned, mustOut){
+  const n = ids.length, mustIn = {};
+  for(const f in mustOut) mustIn[mustOut[f]] = f;
+  const path = [shuffle(ids)[0]], used = new Set(path);
+  let nodes = 0;
+  function dfs(){
+    if(++nodes > 300000) return false;
+    const g = path[path.length-1];
+    if(path.length === n){
+      const s = path[0];
+      return !banned.has(g+'>'+s) && (!mustOut[g] || mustOut[g] === s) && (!mustIn[s] || mustIn[s] === g);
+    }
+    let cands = mustOut[g] ? [mustOut[g]] : ids;
+    cands = cands.filter(r => !used.has(r) && !banned.has(g+'>'+r) && (!mustIn[r] || mustIn[r] === g));
+    for(const r of shuffle(cands)){
+      path.push(r); used.add(r);
+      if(dfs()) return true;
+      path.pop(); used.delete(r);
+    }
+    return false;
+  }
+  if(!dfs()) throw new Error('Aucune boucle complète possible avec ces contraintes. Retire une interdiction ou une obligation, ou décoche « Boucle complète ».');
+  const res = {};
+  path.forEach((id,i) => res[id] = path[(i+1) % n]);
+  return res;
+}
+
 function runDraw(){
   const d = D(), ids = d.people.map(p => p.id);
   if(ids.length < 2) throw new Error('Ajoute au moins 2 participants.');
@@ -297,6 +327,7 @@ function runDraw(){
     if(taken.has(m.to) && assign[m.from] !== m.to) throw new Error(nameOf(m.to)+' est imposé comme receveur à deux personnes.');
     assign[m.from] = m.to; taken.add(m.to);
   }
+  if(d.loop) return runLoop(ids, banned, assign);
   const givers = ids.filter(i => !(i in assign));
   const receivers = ids.filter(i => !taken.has(i));
   const opts = {};
@@ -384,6 +415,7 @@ function render(){
   const d = D();
   renderSel();
   $('drawName').value = d.name;
+  $('loopChk').checked = !!d.loop;
   $('evTitle').value = d.title; $('evMsg').value = d.message; $('evBudget').value = d.budget; $('evDate').value = d.date;
   const shared = p => S.draws.filter(o => o.id !== d.id && o.people.some(q => String(q.code).toUpperCase() === String(p.code).toUpperCase())).map(o => o.name || 'Sans nom');
   $('plist').innerHTML = d.people.length ? d.people.map((p,i) =>
@@ -408,8 +440,14 @@ function render(){
   renderResult(); updateButtons();
 }
 function renderResult(){
-  const d = D(), t = $('resTable');
-  if(!d.result){ t.hidden = true; return; }
+  const d = D(), t = $('resTable'), li = $('loopInfo');
+  if(!d.result){ t.hidden = true; li.hidden = true; return; }
+  if(d.loop && d.people.length){
+    const chain = [d.people[0].id]; let x = d.result[chain[0]];
+    while(x && x !== chain[0] && chain.length <= d.people.length){ chain.push(x); x = d.result[x]; }
+    li.hidden = false; li.className = 'hint' + (revealed ? '' : ' blur');
+    li.textContent = '🔁 ' + chain.map(nameOf).join(' → ') + ' → ' + nameOf(chain[0]);
+  } else li.hidden = true;
   t.hidden = false;
   t.querySelector('tbody').innerHTML = d.people.map(p =>
     `<tr><td>${esc(p.name)}</td><td><code>${esc(p.code)}</code></td>
@@ -421,6 +459,12 @@ function guard(){
   return confirm('Ce changement annule le tirage déjà effectué pour « ' + (d.name || 'Sans nom') + ' » : il faudra le relancer et les résultats changeront.\n\nContinuer ?');
 }
 function invalidate(){ D().result = null; revealed = false; st(''); }
+
+$('loopChk').onchange = e => {
+  const d = D();
+  if(d.result && !confirm('Changer ce réglage annule le tirage déjà effectué pour « ' + (d.name || 'Sans nom') + ' » : il faudra le relancer et les résultats changeront.\n\nContinuer ?')){ e.target.checked = !!d.loop; return; }
+  d.loop = e.target.checked; invalidate(); save(); render();
+};
 
 /* ---------- Tirages (groupes) ---------- */
 $('drawSel').onchange = e => { S.cur = e.target.value; revealed = false; st(''); save(); render(); };
@@ -540,7 +584,7 @@ $('drawBtn').onclick = () => {
   try{
     D().result = runDraw(); revealed = false; save();
     renderSel(); renderResult(); updateButtons();
-    st('Tirage réussi. Tu peux le publier (ou lancer les autres tirages d’abord).', 'ok');
+    st((D().loop ? 'Tirage en boucle complète réussi. ' : 'Tirage réussi. ') + 'Tu peux le publier (ou lancer les autres tirages d’abord).', 'ok');
   }catch(err){ D().result = null; save(); renderSel(); renderResult(); updateButtons(); st(err.message, 'err'); }
 };
 $('peekBtn').onclick = () => { revealed = !revealed; renderResult(); };
