@@ -50,6 +50,7 @@
   .codeinput{flex:none;width:110px;padding:4px 8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95rem;border:1px solid var(--line);border-radius:6px;background:#eef2f0;text-transform:uppercase}
   .codeinput:focus{background:#fff;border-color:var(--berry)}
   .empty{color:var(--muted);padding:8px 0}
+  .dup{font-size:.78rem;color:#8a5a00;background:#fff7e0;border:1px solid #f0d58a;border-radius:6px;padding:2px 6px}
   label.chk{display:flex;gap:6px;align-items:center;font-size:.9rem;color:var(--muted)}
   .arrow{color:var(--muted)}
   .status{margin-top:12px;font-size:.95rem;min-height:1.3em}
@@ -95,14 +96,14 @@
 
   <section>
     <h2><span aria-hidden="true">🎄</span>Événement</h2>
-    <p class="hint">Affiché sur la page des participants de ce tirage.</p>
+    <p class="hint">Réglages propres à ce tirage : chaque tirage a sa date, son budget et son message.</p>
     <div class="row" style="margin-bottom:8px">
       <input type="text" id="evTitle" placeholder="Titre (ex : Secret Santa 2026)">
       <input type="text" id="evMsg" placeholder="Message d’accueil">
     </div>
     <div class="grid2">
       <label>Budget<input type="text" id="evBudget" placeholder="ex : 20 €"></label>
-      <label>Date de l’échange (compte à rebours)<input type="date" id="evDate"></label>
+      <label>Date de l’échange de ce tirage (compte à rebours)<input type="date" id="evDate"></label>
     </div>
   </section>
 
@@ -115,6 +116,13 @@
       <button id="addP">Ajouter</button>
     </div>
     <ul id="plist"></ul>
+    <details style="margin-top:14px" id="wishImp">
+      <summary>Coller les idées de cadeaux reçues</summary>
+      <p class="hint" style="margin-top:8px">Les participants t’envoient un message qui commence par « 🎁 Idées de cadeaux de … ». Colle-les tous ici : chaque liste est rattachée au bon participant (tu peux en coller plusieurs d’un coup). Pense ensuite à republier.</p>
+      <textarea id="wishPaste" rows="5" placeholder="🎁 Idées de cadeaux de Alice (Famille) :&#10;Un livre, du thé…"></textarea>
+      <div class="row" style="margin-top:8px"><button id="wishImpBtn">Importer les idées</button></div>
+      <div class="status" id="wishStatus" role="status"></div>
+    </details>
   </section>
 
   <section>
@@ -144,7 +152,7 @@
 
   <section id="sec-result">
     <h2><span aria-hidden="true">🎲</span>Tirage</h2>
-    <p class="hint">Le résultat reste flouté pour que tu puisses jouer aussi. Tu peux relancer autant de fois que nécessaire avant de publier.</p>
+    <p class="hint">Le résultat reste flouté pour que tu puisses jouer aussi. Une fois le tirage fait, inutile de le relancer pour changer un code, une date, un budget ou des idées de cadeaux : il suffit de republier.</p>
     <div class="row noprint">
       <button class="berry" id="drawBtn">Lancer le tirage</button>
       <button class="ghost" id="peekBtn" disabled>Afficher / masquer le résultat</button>
@@ -335,13 +343,14 @@ function listHtml(arr, renderFn, kind){
   return arr.map((x,i) => `<li><span>${renderFn(x)}</span><button class="small ghost" data-del="${kind}" data-i="${i}">Supprimer</button></li>`).join('');
 }
 function renderSel(){
-  $('drawSel').innerHTML = S.draws.map(d => `<option value="${d.id}">${esc(d.name || 'Sans nom')}${d.result ? ' ✓' : ''}</option>`).join('');
+  $('drawSel').innerHTML = S.draws.map(d => `<option value="${d.id}">${esc(d.name || 'Sans nom')}${d.date ? ' – ' + d.date.slice(8,10) + '/' + d.date.slice(5,7) : ''}${d.result ? ' ✓' : ''}</option>`).join('');
   $('drawSel').value = S.cur;
 }
 function updateButtons(){
   const ready = S.draws.filter(d => d.result).length;
   $('ghBtn').disabled = !ready; $('dlBtn').disabled = !ready;
   $('peekBtn').disabled = !D().result;
+  $('drawBtn').textContent = D().result ? 'Relancer le tirage' : 'Lancer le tirage';
   $('readyInfo').textContent = ready
     ? `${ready} tirage${ready>1?'s':''} sur ${S.draws.length} prêt${ready>1?'s':''} à être publié${ready>1?'s':''}.`
     : 'Lance au moins un tirage pour pouvoir publier.';
@@ -351,10 +360,12 @@ function render(){
   renderSel();
   $('drawName').value = d.name;
   $('evTitle').value = d.title; $('evMsg').value = d.message; $('evBudget').value = d.budget; $('evDate').value = d.date;
+  const shared = p => S.draws.filter(o => o.id !== d.id && o.people.some(q => String(q.code).toUpperCase() === String(p.code).toUpperCase())).map(o => o.name || 'Sans nom');
   $('plist').innerHTML = d.people.length ? d.people.map((p,i) =>
     `<li>
       <span class="who">${esc(p.name)}
-        <input type="text" class="codeinput" data-codeinput="${i}" value="${esc(p.code)}" aria-label="Code de ${esc(p.name)}" maxlength="20"></span>
+        <input type="text" class="codeinput" data-codeinput="${i}" value="${esc(p.code)}" aria-label="Code de ${esc(p.name)}" maxlength="20">
+        ${shared(p).length ? `<small class="dup">même code dans « ${esc(shared(p).join('», «'))} » : le groupe sera proposé au choix</small>` : ''}</span>
       <span class="acts">
         <button class="small ghost" data-copymsg="${i}">Copier le message</button>
         <button class="small ghost" data-newcode="${i}">Numéro auto</button>
@@ -379,6 +390,11 @@ function renderResult(){
     `<tr><td>${esc(p.name)}</td><td><code>${esc(p.code)}</code></td>
      <td class="resCol ${revealed?'':'blur'}">${esc(nameOf(d.result[p.id]))}</td></tr>`).join('');
 }
+function guard(){
+  const d = D();
+  if(!d.result) return true;
+  return confirm('Ce changement annule le tirage déjà effectué pour « ' + (d.name || 'Sans nom') + ' » : il faudra le relancer et les résultats changeront.\n\nContinuer ?');
+}
 function invalidate(){ D().result = null; revealed = false; st(''); }
 
 /* ---------- Tirages (groupes) ---------- */
@@ -400,7 +416,7 @@ $('delDraw').onclick = () => {
 $('evTitle').oninput = e => { D().title = e.target.value; save(); };
 $('evMsg').oninput = e => { D().message = e.target.value; save(); };
 $('evBudget').oninput = e => { D().budget = e.target.value; save(); };
-$('evDate').onchange = e => { D().date = e.target.value; save(); };
+$('evDate').onchange = e => { D().date = e.target.value; save(); renderSel(); };
 
 /* ---------- Participants ---------- */
 $('addP').onclick = () => {
@@ -409,6 +425,7 @@ $('addP').onclick = () => {
   const code = $('pCode').value.trim().toUpperCase() || genCode();
   if(d.people.some(p => p.code === code)){ st('Ce code est déjà utilisé dans ce tirage.', 'err'); return; }
   if(d.people.some(p => p.name.toLowerCase() === name.toLowerCase())){ st('Ce nom existe déjà dans ce tirage.', 'err'); return; }
+  if(!guard()) return;
   d.people.push({id:uid(), name, code, wish:''});
   $('pName').value = ''; $('pCode').value = '';
   invalidate(); save(); render(); $('pName').focus();
@@ -417,6 +434,7 @@ $('pName').onkeydown = $('pCode').onkeydown = e => { if(e.key === 'Enter') $('ad
 
 function addPair(list, fromId, toId, both){
   if(fromId === toId){ st('Choisis deux personnes différentes.', 'err'); return; }
+  if(!guard()) return;
   const add = (a,b) => { if(!list.some(x => x.from===a && x.to===b)) list.push({from:a,to:b}); };
   add(fromId, toId); if(both) add(toId, fromId);
   invalidate(); save(); render();
@@ -428,6 +446,7 @@ document.addEventListener('click', async e => {
   const d = D();
   const del = e.target.closest('[data-del]');
   if(del){
+    if(!guard()) return;
     const i = +del.dataset.i, k = del.dataset.del;
     if(k === 'p'){
       const id = d.people[i].id;
@@ -458,15 +477,41 @@ document.addEventListener('change', e => {
     const p = d.people[+ci.dataset.codeinput], code = ci.value.trim().toUpperCase();
     if(!code){ st('Le code ne peut pas être vide.', 'err'); ci.value = p.code; return; }
     if(d.people.some(x => x !== p && x.code === code)){ st('Ce code est déjà utilisé dans ce tirage.', 'err'); ci.value = p.code; return; }
-    p.code = code; ci.value = code; save(); renderResult();
+    p.code = code; ci.value = code; save(); render();
     st('Code modifié. Republie pour mettre à jour le site.', 'ok'); return;
   }
   const w = e.target.closest && e.target.closest('[data-wish]');
   if(w){ d.people[+w.dataset.wish].wish = w.value.trim(); save(); st('Idées enregistrées. Republie pour les mettre en ligne.', 'ok'); }
 });
 
+/* ---------- Import des idées de cadeaux ---------- */
+$('wishImpBtn').onclick = () => {
+  const txt = $('wishPaste').value;
+  const re = /🎁\s*Idées de cadeaux de\s+([^\n:(]+?)(?:\s*\(([^)\n]*)\))?\s*:\s*\n([\s\S]*?)(?=\n\s*🎁\s*Idées de cadeaux de|\s*$)/g;
+  let m, ok = 0; const missing = [];
+  while((m = re.exec(txt))){
+    const name = m[1].trim().toLowerCase(), group = (m[2] || '').trim().toLowerCase(), wish = m[3].trim();
+    let pool = group ? S.draws.filter(d => (d.name || '').toLowerCase() === group) : [D()];
+    if(!pool.length) pool = S.draws;
+    let p = null;
+    for(const d of pool){ p = d.people.find(x => x.name.toLowerCase() === name); if(p) break; }
+    if(!p) for(const d of S.draws){ p = d.people.find(x => x.name.toLowerCase() === name); if(p) break; }
+    if(p && wish){ p.wish = wish; ok++; } else missing.push(m[1].trim());
+  }
+  if(!ok && !missing.length){ status('wishStatus', 'Aucun message reconnu. Colle le texte tel qu’il a été reçu (« 🎁 Idées de cadeaux de … : »).', 'err'); return; }
+  save(); render();
+  status('wishStatus', ok + ' liste' + (ok>1?'s':'') + ' importée' + (ok>1?'s':'') + (missing.length ? ' · introuvable : ' + missing.join(', ') : '') + '. Republie pour les mettre en ligne.', missing.length ? 'err' : 'ok');
+  if(ok) $('wishPaste').value = '';
+};
+
 /* ---------- Tirage : actions ---------- */
 $('drawBtn').onclick = () => {
+  const cur = D();
+  if(cur.result){
+    const nm = cur.name || 'Sans nom';
+    if(!confirm('Un tirage existe déjà pour « ' + nm + ' ».\n\nLe relancer remplace TOUS les résultats : chacun aura une nouvelle personne à qui offrir un cadeau.\n\n💡 Pas besoin de relancer si tu as seulement changé un code, une date, un budget ou des idées de cadeaux : il suffit de republier.\n\nVeux-tu vraiment relancer ce tirage ?')) return;
+    if(!confirm('Dernière confirmation.\n\nSi tu as déjà publié ou envoyé les codes, les participants verront un autre résultat dès la prochaine publication.\n\nRelancer quand même ?')) return;
+  }
   try{
     D().result = runDraw(); revealed = false; save();
     renderSel(); renderResult(); updateButtons();

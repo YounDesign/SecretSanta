@@ -281,12 +281,21 @@ function burst(){
   })();
 }
 
-/* ---- Musique de Noël (synthétisée, coupée par défaut) ---- */
+/* ---- Musique de Noël (synthétisée, activée par défaut) ---- */
 (function(){
   const F = {C:261.63,D:293.66,E:329.63,F:349.23,G:392};
   const song = [['E',1],['E',1],['E',2],['E',1],['E',1],['E',2],['E',1],['G',1],['C',1.5],['D',.5],['E',4],
                 ['F',1],['F',1],['F',1.5],['F',.5],['F',1],['E',1],['E',1],['E',.5],['E',.5],['E',1],['D',1],['D',1],['E',1],['D',2],['G',2]];
-  const beat = .3; let ac = null, timer = null;
+  const beat = .3, KEY = 'secret-santa-music';
+  let ac = null, timer = null;
+  const btn = $('music');
+  const pref = () => { try{ return localStorage.getItem(KEY); }catch(_){ return null; } };
+  const setPref = v => { try{ localStorage.setItem(KEY, v); }catch(_){} };
+  function ui(on){
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? '🔔' : '🔕';
+    btn.setAttribute('aria-label', on ? 'Couper la musique de Noël' : 'Activer la musique de Noël');
+  }
   function bell(freq, t, dur){
     for(const [m,v] of [[1,.10],[2,.04],[3.01,.02]]){
       const o = ac.createOscillator(), g = ac.createGain();
@@ -298,18 +307,35 @@ function burst(){
   }
   function loop(){
     if(!ac) return;
+    // tant que le navigateur bloque le son, on attend sans rien programmer
+    if(ac.state !== 'running'){ timer = setTimeout(loop, 400); return; }
     let t = ac.currentTime + .05;
     for(const [n,b] of song){ bell(F[n]*2, t, b*beat); t += b*beat; }
     timer = setTimeout(loop, (t - ac.currentTime + 1.2) * 1000);
   }
-  $('music').addEventListener('click', () => {
-    const btn = $('music');
-    if(ac){ clearTimeout(timer); ac.close(); ac = null; btn.setAttribute('aria-pressed','false'); btn.textContent = '🔕'; btn.setAttribute('aria-label','Activer la musique de Noël'); return; }
+  function start(){
+    if(ac) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if(!AC) return;
-    ac = new AC(); ac.resume(); loop();
-    btn.setAttribute('aria-pressed','true'); btn.textContent = '🔔'; btn.setAttribute('aria-label','Couper la musique de Noël');
+    ac = new AC(); ac.resume().catch(() => {}); ui(true); loop();
+  }
+  function stop(){ clearTimeout(timer); if(ac){ ac.close(); ac = null; } ui(false); }
+
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if(ac){ stop(); setPref('off'); } else { start(); setPref('on'); }
   });
+
+  // Démarrage automatique, sauf si la personne l'a coupée avant
+  if(pref() !== 'off'){
+    start();
+    // Les navigateurs interdisent le son avant un premier geste : on relance dès le premier toucher / clic / touche
+    const unlock = () => {
+      if(ac && ac.state !== 'running') ac.resume().catch(() => {});
+      if(!ac && pref() !== 'off') start();
+    };
+    for(const ev of ['pointerdown','keydown','touchstart']) addEventListener(ev, unlock, {once:true, passive:true});
+  } else ui(false);
 })();
 
 /* ---- Dates / compte à rebours ---- */
@@ -329,11 +355,15 @@ function fmtDate(dateStr){
 }
 function setCountdown(dateStr, isChristmas){
   const n = daysUntil(dateStr), el = $('count');
-  const label = isChristmas ? 'Noël' : 'l’échange de cadeaux';
-  if(n > 1) el.textContent = `Plus que ${n} jours avant ${label}`;
-  else if(n === 1) el.textContent = `Plus qu’un jour avant ${label} !`;
-  else if(n === 0) el.textContent = isChristmas ? 'C’est Noël aujourd’hui !' : 'C’est aujourd’hui !';
-  else el.textContent = '';
+  if(isChristmas){
+    el.textContent = n > 1 ? `Plus que ${n} jours avant Noël` : n === 1 ? 'Plus qu’un jour avant Noël !' : n === 0 ? 'C’est Noël aujourd’hui !' : '';
+    return;
+  }
+  const [y,m,d] = dateStr.split('-').map(Number);
+  const jour = new Date(y, m-1, d).toLocaleDateString('fr-FR', {day:'numeric', month:'long'});
+  el.textContent = n > 1 ? `Plus que ${n} jours avant l’échange (${jour})`
+                 : n === 1 ? `Plus qu’un jour avant l’échange (${jour}) !`
+                 : n === 0 ? 'C’est aujourd’hui, jour de l’échange ! 🎁' : '';
 }
 setCountdown(nextChristmas(), true);
 
@@ -352,6 +382,8 @@ fetch('data.json', {cache:'no-store'})
       if(x.title){ $('title').textContent = x.title; document.title = x.title; }
       if(x.message) $('intro').textContent = x.message;
     }
+    const dates = [...new Set(draws.map(x => x.date).filter(x => x && daysUntil(x) >= 0))];
+    if(dates.length === 1) setCountdown(dates[0], false);
   })
   .catch(() => { $('error').textContent = "Le tirage n’est pas encore publié."; });
 
