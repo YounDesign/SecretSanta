@@ -199,7 +199,7 @@
     <summary>Mes idées de cadeaux</summary>
     <textarea id="myText" rows="3" placeholder="Ce qui te ferait plaisir (livres, goûts, tailles…)"></textarea>
     <button id="sendWish" type="button">Envoyer à l’organisateur</button>
-    <small>Ta liste sera copiée (ou partagée) : envoie-la à l’organisateur, qui l’ajoutera pour ton Secret Santa.</small>
+    <small id="wishHint">Ta liste sera copiée (ou partagée) : envoie-la à l’organisateur, qui l’ajoutera pour ton Secret Santa.</small>
     <p class="toast" id="toast" role="status"></p>
   </details>
 </main>
@@ -368,7 +368,7 @@ function setCountdown(dateStr, isChristmas){
 setCountdown(nextChristmas(), true);
 
 /* ---- Données ---- */
-let draws = [], cur = null;
+let draws = [], cur = null, wishUrl = '';
 function normalize(d){
   if(Array.isArray(d.draws)) return d.draws;
   return [{id:'0', name:'', title:d.title||'', message:d.message||'', entries:d.entries||[]}];
@@ -377,6 +377,8 @@ fetch('data.json', {cache:'no-store'})
   .then(r => { if(!r.ok) throw 0; return r.json(); })
   .then(d => {
     draws = normalize(d);
+    wishUrl = (d.wishUrl && /^https:\/\/script\.google\.com\//.test(d.wishUrl)) ? d.wishUrl : '';
+    if(wishUrl){ $('sendWish').textContent = 'Enregistrer mes idées'; $('wishHint').textContent = 'Tes idées sont enregistrées pour l’organisateur. Tu peux les modifier à tout moment.'; }
     if(draws.length === 1){
       const x = draws[0];
       if(x.title){ $('title').textContent = x.title; document.title = x.title; }
@@ -455,11 +457,32 @@ $('hide').addEventListener('click', () => {
   $('reveal').hidden = false;
 });
 
-/* ---- Envoyer mes idées à l'organisateur ---- */
+/* ---- Mes idées de cadeaux : Google Sheet (ou partage manuel en secours) ---- */
 $('sendWish').addEventListener('click', async () => {
   if(!cur) return;
   const txt = $('myText').value.trim();
   if(!txt){ $('toast').textContent = 'Écris d’abord quelques idées.'; return; }
+
+  if(wishUrl){
+    const body = JSON.stringify({drawId:cur.draw.id || '', draw:cur.draw.name || '', name:cur.entry.giver, wish:txt});
+    const opts = {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body};
+    $('sendWish').disabled = true; $('toast').textContent = 'Enregistrement…';
+    let done = false;
+    try{
+      const r = await fetch(wishUrl, opts);
+      let ok = true; try{ ok = !!(await r.json()).ok; }catch(_){}
+      done = ok;
+      if(!ok) $('toast').textContent = 'Échec de l’enregistrement. Réessaie dans un instant.';
+    }catch(_){
+      // réponse illisible côté navigateur : on renvoie en mode "sans réponse" (sans doublon : la ligne est mise à jour)
+      try{ await fetch(wishUrl, Object.assign({mode:'no-cors'}, opts)); done = true; }
+      catch(e){ $('toast').textContent = 'Connexion impossible. Vérifie internet et réessaie.'; }
+    }
+    $('sendWish').disabled = false;
+    if(done) $('toast').textContent = '✓ Idées enregistrées, merci !';
+    return;
+  }
+
   const title = cur.draw.name ? ` (${cur.draw.name})` : '';
   const msg = `🎁 Idées de cadeaux de ${cur.entry.giver}${title} :\n${txt}`;
   if(navigator.share){

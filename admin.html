@@ -165,6 +165,28 @@
     </table>
   </section>
 
+  <section class="noprint" id="sec-sheet">
+    <h2><span aria-hidden="true">📝</span>Idées de cadeaux dans Google Sheet</h2>
+    <p class="hint">Les idées saisies par les participants arrivent toutes seules dans ta Google Sheet. Ici, tu les récupères pour les associer au bon Secret Santa (c’est aussi fait automatiquement avant chaque publication).</p>
+    <details>
+      <summary>Mise en place (une seule fois, 5 minutes)</summary>
+      <ol>
+        <li>Dans ton Google Drive, crée ou ouvre une Google Sheet (par exemple « Secret Santa – idées »).</li>
+        <li>Menu <b>Extensions &gt; Apps Script</b>. Efface le code présent et colle le contenu du fichier <code>google-apps-script.gs</code>. Remplace <code>CHANGE-MOI</code> par un mot de passe de ton choix, puis enregistre.</li>
+        <li><b>Déployer &gt; Nouveau déploiement</b>, type <b>Application Web</b>. <i>Exécuter en tant que</i> : <b>Moi</b>. <i>Qui a accès</i> : <b>Tout le monde</b>. Clique sur <b>Déployer</b> et autorise l’accès (si Google affiche « application non validée » : <i>Paramètres avancés</i> &gt; <i>Accéder au projet</i>).</li>
+        <li>Copie l’<b>URL de l’application Web</b> (elle finit par <code>/exec</code>) dans le champ ci-dessous, avec ton mot de passe, puis publie.</li>
+      </ol>
+    </details>
+    <div class="gh-grid">
+      <label>URL de l’application Web (…/exec)<input type="text" id="wishUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label>Mot de passe admin (ADMIN_KEY)<input type="password" id="wishKey" autocomplete="off"></label>
+    </div>
+    <div class="row">
+      <button id="wishSyncBtn">Récupérer les idées de la Sheet</button>
+    </div>
+    <div class="status" id="wishSheetStatus" role="status"></div>
+  </section>
+
   <section class="noprint">
     <h2><span aria-hidden="true">📣</span>Partager</h2>
     <p class="hint">Le même lien sert pour tous les tirages : chacun entre son code.</p>
@@ -308,7 +330,10 @@ function buildDataFile(){
     })));
     return {id:d.id, name:d.name, title:d.title, message:d.message, budget:d.budget, date:d.date, entries};
   });
-  return {version:2, draws:out};
+  const wu = ($('wishUrl').value || '').trim();
+  const res = {version:2, draws:out};
+  if(/^https:\/\/script\.google\.com\//.test(wu)) res.wishUrl = wu;
+  return res;
 }
 
 /* ---------- Utilitaires ---------- */
@@ -573,7 +598,7 @@ $('ghBtn').onclick = async () => {
   }
   const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/data.json`;
   const H = {Authorization:'Bearer '+token, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'};
-  $('ghBtn').disabled = true; gst('Publication en cours…');
+  $('ghBtn').disabled = true; await syncBeforePublish(); gst('Publication en cours…');
   try{
     let sha;
     const g = await fetch(url + '?ref=' + encodeURIComponent(branch), {headers:H, cache:'no-store'});
@@ -591,7 +616,46 @@ $('ghBtn').onclick = async () => {
   }
   updateButtons();
 };
-$('dlBtn').onclick = () => { download('data.json', JSON.stringify(buildDataFile(), null, 2)); gst('data.json téléchargé. Remplace-le dans ton dépôt.', 'ok'); };
+$('dlBtn').onclick = async () => { await syncBeforePublish(); download('data.json', JSON.stringify(buildDataFile(), null, 2)); gst('data.json téléchargé. Remplace-le dans ton dépôt.', 'ok'); };
+
+/* ---------- Idées de cadeaux depuis la Google Sheet ---------- */
+const WURL_KEY = 'secret-santa-wishurl', WKEY_KEY = 'secret-santa-wishkey';
+function wishFill(){ try{ $('wishUrl').value = localStorage.getItem(WURL_KEY) || ''; $('wishKey').value = localStorage.getItem(WKEY_KEY) || ''; }catch(_){} }
+$('wishUrl').oninput = () => { try{ localStorage.setItem(WURL_KEY, $('wishUrl').value.trim()); }catch(_){} };
+$('wishKey').oninput = () => { try{ localStorage.setItem(WKEY_KEY, $('wishKey').value.trim()); }catch(_){} };
+
+async function fetchWishes(){
+  const url = $('wishUrl').value.trim(), key = $('wishKey').value.trim();
+  if(!url || !key) throw new Error('Renseigne l’URL du script et le mot de passe admin.');
+  const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key), {cache:'no-store'});
+  const j = await r.json();
+  if(!j.ok) throw new Error(j.error === 'clé invalide' ? 'Mot de passe admin incorrect.' : (j.error || 'Réponse invalide du script.'));
+  let n = 0;
+  for(const row of j.rows){
+    const w = String(row.wish || '').trim(); if(!w) continue;
+    const d = S.draws.find(x => x.id === row.drawId) || S.draws.find(x => (x.name || '').toLowerCase() === String(row.draw || '').toLowerCase());
+    const nm = String(row.name || '').trim().toLowerCase();
+    const p = d && d.people.find(x => x.name.toLowerCase() === nm);
+    if(p && p.wish !== w){ p.wish = w; n++; }
+  }
+  save(); render();
+  return n;
+}
+$('wishSyncBtn').onclick = async () => {
+  $('wishSyncBtn').disabled = true; status('wishSheetStatus', 'Récupération…');
+  try{
+    const n = await fetchWishes();
+    status('wishSheetStatus', n ? n + ' liste' + (n>1?'s':'') + ' mise' + (n>1?'s':'') + ' à jour. Republie pour les mettre en ligne.' : 'Tout est déjà à jour.', 'ok');
+  }catch(err){
+    status('wishSheetStatus', err instanceof TypeError ? 'Connexion impossible. Vérifie l’URL du script et que l’accès est réglé sur « Tout le monde ».' : err.message, 'err');
+  }
+  $('wishSyncBtn').disabled = false;
+};
+async function syncBeforePublish(){
+  if(!$('wishUrl').value.trim() || !$('wishKey').value.trim()) return;
+  try{ const n = await fetchWishes(); if(n) gst(n + ' liste' + (n>1?'s':'') + ' d’idées récupérée' + (n>1?'s':'') + ' depuis la Sheet…'); }
+  catch(e){ gst('Idées non synchronisées (' + (e instanceof TypeError ? 'connexion impossible' : e.message) + '), publication quand même…'); }
+}
 
 /* ---------- Config ---------- */
 $('expCfg').onclick = () => download('secret-santa-config.json', JSON.stringify(S, null, 2));
@@ -624,7 +688,7 @@ $('resetBtn').onclick = () => {
   $('garland').innerHTML = s + '</svg>';
 })();
 
-load(); render(); ghFill();
+load(); render(); ghFill(); wishFill();
 </script>
 </body>
 </html>
